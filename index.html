@@ -78,14 +78,14 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const options=(items,selected)=>items.map(item=>{const [val,label]=Array.isArray(item)?item:[item,item];return `<option value="${esc(val)}" ${val===selected?'selected':''}>${esc(label)}</option>`}).join('');
 const reqGeo=g=>g.split(',').map(x=>x.trim().toUpperCase().replace(/^ANY EXCEPT +/,'!').replace(/^USA$/,'US'));
 const displayGeo=g=>g==='ANY'?'Любая':g.startsWith('!')?'Кроме '+g.slice(1):g;
-const ck=(id,f,g)=>[id,f,g].join('|');
-const regionOk=(rule,actual)=>rule==='ANY'||(/^[A-Z]{2}$/.test(actual)&&(rule.startsWith('!')?actual!==rule.slice(1):actual===rule));
+const ck=(id,f)=>id+'|'+f;
 const dateText=s=>new Date(s+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 const d=new URLSearchParams(location.hash.slice(1));
 let release=tags.includes(d.get('release'))?d.get('release'):newTag, platform=platforms.includes(d.get('platform'))?d.get('platform'):'Android';
 let view='networks', query='',filter='all', openNetwork='',runDraft=null;
 const tableSort={};
-const STORE='cas-network-qa.snapshot.1';
+const STORE='cas-network-qa.snapshot.2';
+const LEGACY_STORE='cas-network-qa.snapshot.1';
 const releaseData=(r=release,p=platform)=>DATA.releases[r][p];
 const repo=(p)=>'https://github.com/cleveradssolutions/CAS-'+p;
 const relUrl=(r,p)=>repo(p)+'/releases/tag/'+r;
@@ -111,7 +111,7 @@ function makeBundle(id,formats,optimal,template){
   return {id,formats,optimal,template,prep:{},manual:{},reports:{}};
 }
 function makeState(){
-  const result={schema:1,releases:{}};
+  const result={schema:2,releases:{}};
   for(const r of tags){
     const row=result.releases[r]={closed:false,platforms:{}};
     for(const p of platforms){
@@ -129,31 +129,89 @@ function makeState(){
           };
         }
       }
-      const demo=(id,f,g,status,app=a)=>{app.manual[ck(id,f,g)]=[{status,actual:g==='ANY'?'':g==='!RU'?'US':g,comment:'Демонстрационный прогон',when:r===oldTag?'2026-10-26T12:00:00Z':'2026-11-20T12:00:00Z'}]};
+      const demo=(id,f,status,app=a)=>{
+        const region=reqGeo(networkInfo(id)?.geo||'Any')[0];
+        const actual=region==='ANY'?'':region.startsWith('!')?'US':region;
+        app.manual[ck(id,f)]=[{status,actual,comment:'Демонстрационный прогон',when:r===oldTag?'2026-10-26T12:00:00Z':'2026-11-20T12:00:00Z'}];
+      };
       if(r===oldTag){
         for(const id of Object.keys(releaseData(r,p).changes)){
           const info=networkInfo(id);
           if(!info)continue;
-          for(const f of info.formats)for(const g of reqGeo(info.geo)){
+          for(const f of info.formats){
             const open=(id==='bluesea'&&f==='Rewarded')||(id==='pangle'&&f==='Interstitial')||(id===(p==='iOS'?'hyprmx':'displayio')&&f==='Banner');
-            demo(id,f,g,open?'Inconclusive':'Pass');
+            demo(id,f,open?'Inconclusive':'Pass');
           }
         }
       }else{
         for(const id of ['unity','vungle','mintegral','pangle','bigo']){
-          const g=reqGeo(networkInfo(id)?.geo||'Any')[0];
-          demo(id,'Banner',g,'Pass');
-          demo(id,'Rewarded',g,id==='vungle'?'Inconclusive':'Pass');
+          demo(id,'Banner','Pass');
+          demo(id,'Rewarded',id==='vungle'?'Inconclusive':'Pass');
         }
-        demo('unity','Interstitial','ANY','Pass',b);
-        demo('unity','Interstitial','ANY','Fail',a);
+        demo('unity','Interstitial','Pass',b);
+        demo('unity','Interstitial','Fail',a);
       }
     }
   }
   return result;
 }
+function migrateResults(results){
+  const merged={};
+  for(const [key,record] of Object.entries(results)){
+    const [id,format,legacyRegion]=key.split('|');
+    const attempts=Array.isArray(record)?record:[record];
+    (merged[ck(id,format)]??=[]).push(...attempts.map(result=>({...result,legacyRegion})));
+  }
+  return merged;
+}
+function migrateState(saved){
+  for(const row of Object.values(saved.releases)){
+    for(const [p,platformState] of Object.entries(row.platforms)){
+      for(const b of platformState.bundles){
+        b.manual=migrateResults(b.manual);
+        for(const report of Object.values(b.reports))report.results=migrateResults(report.results);
+      }
+      const oldWaivers=platformState.waive;
+      platformState.waive={};
+      for(const key of Object.keys(oldWaivers)){
+        const [id,format]=key.split('|');
+        const originalCases=row.frozen?.[p]?.[id]?.cases.filter(c=>c.f===format);
+        const regions=originalCases?.length?originalCases.map(c=>c.g):reqGeo(networkInfo(id)?.geo||'Any');
+        const reasons=regions.map(g=>oldWaivers[ck(id,format)+'|'+g]);
+        // A waiver for one country did not cover the other checks for the format.
+        if(reasons.every(Boolean))platformState.waive[ck(id,format)]=[...new Set(reasons)].join(' · ');
+      }
+    }
+  }
+  for(const [r,tag] of tags.entries()){
+    const frozen=saved.releases[tag]?.frozen;
+    const previous=saved.releases[tags[r-1]];
+    if(!frozen)continue;
+    for(const [p,nodes] of Object.entries(frozen)){
+      for(const [id,n] of Object.entries(nodes)){
+        const formats=[...new Set(n.cases.map(c=>c.f))];
+        const carryOnly=n.kind==='carry';
+        n.cases=formats.filter(f=>{
+          if(!carryOnly||!previous)return true;
+          const old=coverageFor(previous.platforms[p],ck(id,f));
+          return !old.pass&&!old.waive;
+        }).map(f=>({f,from:carryOnly?n.cases.find(c=>c.f===f).from:''}));
+        if(carryOnly&&!n.cases.length)delete nodes[id];
+      }
+    }
+  }
+  return {...saved,schema:2};
+}
 let db, saveProblem='';
-try{const saved=JSON.parse(localStorage.getItem(STORE));db=saved?.schema===1&&saved.releases?.[newTag]?saved:makeState()}catch{db=makeState();saveProblem='Хранилище браузера недоступно или сохранение повреждено'}
+try{
+  const saved=JSON.parse(localStorage.getItem(STORE));
+  const legacy=!saved&&JSON.parse(localStorage.getItem(LEGACY_STORE));
+  if(saved?.schema===2&&saved.releases?.[newTag])db=saved;
+  else if(legacy?.schema===1&&legacy.releases?.[newTag]){
+    db=migrateState(legacy);
+    try{localStorage.setItem(STORE,JSON.stringify(db))}catch{saveProblem='Сохранение недоступно'}
+  }else db=makeState();
+}catch{db=makeState();saveProblem='Хранилище браузера недоступно или сохранение повреждено'}
 const state=(r=release,p=platform)=>db.releases[r].platforms[p];
 const bundle=()=>state().bundles.find(b=>b.id===state().selected)||state().bundles[0];
 const closed=()=>db.releases[release].closed;
@@ -169,38 +227,40 @@ const reasons=id=>{
 const memo=new Map();
 function history(app,key){
   const rows=[...(app.manual[key]||[])];
-  for(const report of Object.values(app.reports)){const result=report.results[key];if(result)rows.push({...result,when:result.when||report.when,url:report.url})}
-  return rows.sort((a,b)=>b.when.localeCompare(a.when));
+  for(const report of Object.values(app.reports)){
+    for(const result of report.results[key]||[])rows.push({...result,when:result.when||report.when,url:report.url});
+  }
+  return rows.sort((a,b)=>b.when.localeCompare(a.when)||Number(b.status==='Pass')-Number(a.status==='Pass'));
 }
-function coverage(r,p,id,f,g){
-  const key=ck(id,f,g);
-  const statuses=state(r,p).bundles.map(b=>history(b,key)[0]).filter(Boolean);
-  return {pass:statuses.some(e=>e.status==='Pass'&&regionOk(g,e.actual)),fail:statuses.some(e=>e.status==='Fail'),waive:state(r,p).waive[key]||''};
+function latestOutcomes(rows){
+  const first=rows[0];
+  if(!first)return [];
+  if(!first.legacyRegion)return rows.filter(e=>!e.legacyRegion&&e.when===first.when);
+  // Before the migration each country had its own latest attempt.
+  const perRegion=new Map();
+  for(const e of rows)if(e.legacyRegion&&!perRegion.has(e.legacyRegion))perRegion.set(e.legacyRegion,e);
+  return [...perRegion.values()];
 }
+function latestResult(rows){
+  const outcomes=latestOutcomes(rows);
+  return outcomes.find(e=>e.status==='Pass')||outcomes[0];
+}
+function coverageFor(platformState,key){
+  const statuses=platformState.bundles.flatMap(b=>latestOutcomes(history(b,key)));
+  return {pass:statuses.some(e=>e.status==='Pass'),fail:statuses.some(e=>e.status==='Fail'),waive:platformState.waive[key]||''};
+}
+const coverage=(r,p,id,f)=>coverageFor(state(r,p),ck(id,f));
 function plan(r=release,p=platform){
   const key=r+p;
   if(memo.has(key))return memo.get(key);
   const frozen=db.releases[r].closed&&db.releases[r].frozen?.[p];
-  if(frozen){
-    // Older saved plans tagged overdue cases even when the network was already in the release.
-    const clean=Object.fromEntries(Object.entries(frozen).map(([id,n])=>[id,n.kind==='carry'?n:{
-      ...n,cases:n.cases.map(c=>({...c,from:''}))
-    }]));
-    memo.set(key,clean);
-    return clean;
-  }
+  if(frozen)return frozen;
   const src=releaseData(r,p), out={};
   function entry(id){
     return out[id]??=( {id,kind:src.changes[id]?.kind||'carry',cases:[]} );
   }
-  function add(id,f,g,from=''){
-    const n=entry(id),found=n.cases.find(x=>x.f===f&&x.g===g);
-    if(found){if(from)found.from=from}else{n.cases.push({f,g,from})}
-  }
   for(const id of Object.keys(src.changes)){
-    entry(id);
-    const info=networkInfo(id);
-    if(info)for(const f of info.formats)for(const g of reqGeo(info.geo))add(id,f,g);
+    entry(id).cases=(networkInfo(id)?.formats||[]).map(f=>({f,from:''}));
   }
   const previous=tags[tags.indexOf(r)-1];
   if(previous)for(const n of Object.values(plan(previous,p))){
@@ -208,24 +268,23 @@ function plan(r=release,p=platform){
     const info=networkInfo(n.id);
     if(!src.catalog[n.id]||!info)continue;
     for(const c of n.cases){
-      const v=coverage(previous,p,n.id,c.f,c.g);
-      if(v.pass||v.waive||!info.formats.includes(c.f)||!reqGeo(info.geo).includes(c.g))continue;
-      add(n.id,c.f,c.g,c.from||previous);
+      const v=coverage(previous,p,n.id,c.f);
+      if(v.pass||v.waive||!info.formats.includes(c.f))continue;
+      entry(n.id).cases.push({f:c.f,from:c.from||previous});
     }
   }
   memo.set(key,out);return out;
 }
 function stats(n,r=release,p=platform){
-  const formats=new Set(),passedFormats=new Set();
+  let pass=0;
   let fail=false,open=false;
   for(const c of n.cases){
-    const result=coverage(r,p,n.id,c.f,c.g);
-    formats.add(c.f);
-    if(result.pass)passedFormats.add(c.f);
+    const result=coverage(r,p,n.id,c.f);
+    if(result.pass)pass++;
     if(result.fail)fail=true;
     if(!result.pass&&!result.waive)open=true;
   }
-  return {pass:passedFormats.size,total:formats.size,fail,open};
+  return {pass,total:n.cases.length,fail,open};
 }
 function save(){
   memo.clear();
@@ -242,7 +301,10 @@ const chip=(label,tone)=>`<span class="chip ${tone}">${esc(label)}</span>`;
 const badge=p=>`<span class="scope ${p.toLowerCase()}">● ${p}</span>`;
 const btn=(label,action,cls='',attrs='')=>`<button type="button" class="btn ${cls}" data-action="${action}" ${attrs}>${label}</button>`;
 const href=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`;
-const geoText=n=>[...new Set(n.cases.map(c=>displayGeo(c.g)))].join(', ');
+const availability=id=>{
+  const geo=networkInfo(id)?.geo;
+  return geo?reqGeo(geo).map(displayGeo).join(', '):'Нет данных';
+};
 const carry=n=>n.cases.some(c=>c.from);
 const carryLabel=n=>{
   const origins=[...new Set(n.cases.map(c=>c.from).filter(Boolean))];
@@ -338,7 +400,7 @@ function optimalBadge(id){
 }
 function netView(nodes){
   const filters=[['all','Весь план'],['release','Сети этого релиза'],['carry','Перенесено'],['new','Новые адаптеры'],['ready','Готово к тесту в бандле'],['problem','Есть проблема']];
-  const rows=filtered(nodes).filter(n=>filter==='all'||filter==='release'&&n.kind!=='carry'||filter==='carry'&&carry(n)||filter==='new'&&n.kind==='new'||filter==='ready'&&ready(bundle(),n.id)||filter==='problem'&&(n.s.fail||n.cases.some(c=>state().bundles.some(b=>['Inconclusive','Need setup'].includes(history(b,ck(n.id,c.f,c.g))[0]?.status)))));
+  const rows=filtered(nodes).filter(n=>filter==='all'||filter==='release'&&n.kind!=='carry'||filter==='carry'&&carry(n)||filter==='new'&&n.kind==='new'||filter==='ready'&&ready(bundle(),n.id)||filter==='problem'&&(n.s.fail||n.cases.some(c=>state().bundles.some(b=>['Inconclusive','Need setup'].includes(latestResult(history(b,ck(n.id,c.f)))?.status)))));
   const columns=[
     ['name','Сеть',n=>name(n.id)],
     ['type','Тип',kindLabel],
@@ -346,13 +408,13 @@ function netView(nodes){
     ['rank','Важность',n=>priority[rank(n.id)]],
     ['optimal','Optimal Setup',n=>Number(optimal(n.id)??-1)],
     ['formats','Форматы',n=>networkInfo(n.id)?.formats.length??0],
-    ['countries','Страны',geoText],
+    ['countries','Доступность по странам',n=>availability(n.id)],
     ['checked','Проверено форматов',n=>n.s.pass],
     ['','']
   ];
   return `<section class="panel">${panelHead('Сети релиза',href(relUrl(release,platform),'GitHub'))}${toolbar(filters)}${filter==='ready'?'<div class="toolbar">'+appContext()+'</div>':''}${tableList(columns,rows,n=>{
     const m=releaseData().catalog[n.id],s=n.s;
-    return `<tr class="open-row"><td>${netName(n,{showType:false})}</td><td class="type-column">${esc(kindLabel(n))}</td><td class="mono">${m.version}</td><td>${chip(rankText[rank(n.id)],rank(n.id))}</td><td>${optimalBadge(n.id)}</td><td class="format-column">${esc(networkInfo(n.id)?.formats.join(', ')||'Нет данных')}</td><td>${esc(geoText(n)||'Нет данных')}</td><td><div class="progresscell" title="Формат засчитывается при Pass хотя бы в одной из указанных стран"><span class="track"><b style="width:${100*s.pass/(s.total||1)}%"></b></span> ${s.pass}/${s.total} ${s.fail?chip('Fail','fail'):''}</div></td><td><button class="iconbtn" data-action="network" data-id="${n.id}" aria-label="Открыть ${esc(name(n.id))}">${icon('next')}</button></td></tr>`;
+    return `<tr class="open-row"><td>${netName(n,{showType:false})}</td><td class="type-column">${esc(kindLabel(n))}</td><td class="mono">${m.version}</td><td>${chip(rankText[rank(n.id)],rank(n.id))}</td><td>${optimalBadge(n.id)}</td><td class="format-column">${esc(networkInfo(n.id)?.formats.join(', ')||'Нет данных')}</td><td>${esc(availability(n.id))}</td><td><div class="progresscell" title="Подтверждённые форматы из плана релиза"><span class="track"><b style="width:${100*s.pass/(s.total||1)}%"></b></span> ${s.pass}/${s.total} ${s.fail?chip('Fail','fail'):''}</div></td><td><button class="iconbtn" data-action="network" data-id="${n.id}" aria-label="Открыть ${esc(name(n.id))}">${icon('next')}</button></td></tr>`;
   })}</section>`;
 }
 function taskLists(nodes){
@@ -402,16 +464,16 @@ function testsView(nodes){
     if(!prep(b,n.id).take)continue;
     for(const c of n.cases){
       if(!b.formats.includes(c.f))continue;
-      const key=ck(n.id,c.f,c.g),last=history(b,key)[0],status=last?.status||statusList[0];
+      const last=latestResult(history(b,ck(n.id,c.f))),status=last?.status||statusList[0];
       if(filter!=='all'&&filter!==status&&!(filter==='carry'&&c.from))continue;
-      rows.push({n,c,last,status});
+      rows.push({n,c,status});
     }
   }
   const reports=Object.values(b.reports);
   const columns=[
     ['name','Сеть',({n})=>name(n.id)],
     ['format','Формат',({c})=>c.f],
-    ['country','Страна',({c})=>displayGeo(c.g)],
+    ['country','Доступность по странам',({n})=>availability(n.id)],
     ['status','Результат',({status})=>status],
     ['ready','Подготовка',({n})=>Number(ready(b,n.id))],
     ['','']
@@ -421,7 +483,7 @@ function testsView(nodes){
     ${reports.map(s=>`<div class="report-item"><span>${href(s.url,s.name||'Google Sheets')} <small class="muted">· ${Object.keys(s.results).length} строк · ${esc(s.country||'Страна не задана')}</small></span></div>`).join('')||'<div class="report-item muted">Пока нет привязанных отчётов для этого бандла.</div>'}</section>
     <section class="panel">${panelHead('Чек-лист бандла',btn(icon('copy')+' Скопировать','copy-checklist','small'))}
     ${toolbar([['all','Все результаты'],...statusList,['carry','Перенесено']])}
-    ${tableList(columns,rows,({n,c,status})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${displayGeo(c.g)}</td><td>${chip(status,tones[status])}</td><td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}" data-g="${c.g}"`)}</td></tr>`,'проверок')}</section>`;
+    ${tableList(columns,rows,({n,c,status})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${esc(availability(n.id))}</td><td>${chip(status,tones[status])}</td><td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}"`)}</td></tr>`,'проверок')}</section>`;
 }
 function networkDialog(id){
   const n=plan()[id],m=releaseData().catalog[id], ch=releaseData().changes[id],s=stats(n),info=networkInfo(id);
@@ -429,16 +491,16 @@ function networkDialog(id){
   const listed=ch?.listed.length>1?`<p class="note">В релизе указаны ${ch.listed.join(' и ')}. В каталоге тега — ${m.version}.</p>`:'';
   const item=(label,value)=>`<div><span class="sub">${label}</span><b>${esc(value)}</b></div>`;
   const blocks=n.cases.map(c=>{
-    const k=ck(id,c.f,c.g),v=coverage(release,platform,id,c.f,c.g);
-    const evidence=state().bundles.map(app=>[app.id,history(app,k)[0]]).filter(x=>x[1]).map(([app,e])=>`<div class="fine">${esc(app)} · ${esc(e.status)}</div>`).join('');
-    return `<tr><td>${c.f}${c.from?'<small class="sub">С '+c.from+'</small>':''}</td><td>${displayGeo(c.g)}</td><td>${v.pass?chip('Подтверждено','ok'):v.waive?chip('Снят перенос','none'):chip('Открыто','warn')} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive?'<small class="sub">'+esc(v.waive)+'</small>':''}</td><td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}" data-g="${c.g}"`)}</td></tr>`;
+    const k=ck(id,c.f),v=coverage(release,platform,id,c.f);
+    const evidence=state().bundles.map(app=>[app.id,latestResult(history(app,k))]).filter(x=>x[1]).map(([app,e])=>`<div class="fine">${esc(app)} · ${esc(e.status)}${e.actual?' · '+esc(e.actual):''}</div>`).join('');
+    return `<tr><td>${c.f}${c.from?'<small class="sub">С '+c.from+'</small>':''}</td><td>${v.pass?chip('Подтверждено','ok'):v.waive?chip('Снят перенос','none'):chip('Открыто','warn')} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive?'<small class="sub">'+esc(v.waive)+'</small>':''}</td><td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}"`)}</td></tr>`;
   }).join('');
   const previousTag=tags[tags.indexOf(release)-1]||'4.8.3-beta1';
   const old=m.previous&&ch?.kind!=='new'?`<div class="fine">В ${previousTag} · ${esc(m.previous)}</div>`:'';
   modal(name(id),`<div class="inline">${badge(platform)} <b class="mono">${release}</b> ${chip(kindLabel(n),n.kind==='new'?'new':'info')}</div>
-  <div class="detail-grid">${item('Версия адаптера',m.version)}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Страны проверки',geoText(n)||'Нет данных')}${item('Проверено форматов',s.pass+' из '+s.total)}</div>${old}${listed}
-  <p class="fine">Форматы адаптера · ${esc(info?.formats.join(', ')||'Нет данных')}</p>
-  <div class="divider"></div><div class="list-title"><h3>Проверки по всем бандлам</h3>${appSelect()}</div><div class="table-wrap"><table><thead><tr><th>Формат</th><th>Страна</th><th>Покрытие и бандлы</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div><div class="dialog-foot">${href(catUrl(release,platform),'Каталог версии')}</div>`,true);
+  <div class="detail-grid">${item('Версия адаптера',m.version)}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',s.total):''}</div>${old}${listed}
+  <p class="fine">Форматы адаптера${info?' ('+info.formats.length+')':''} · ${esc(info?.formats.join(', ')||'Нет данных')}</p>
+  <div class="divider"></div><div class="list-title"><h3>Проверки по всем бандлам</h3>${appSelect()}</div><div class="table-wrap"><table><thead><tr><th>Формат</th><th>Покрытие и бандлы</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div><div class="dialog-foot">${href(catUrl(release,platform),'Каталог версии')}</div>`,true);
 }
 function bundleControls(){
   if(closed())return '';
@@ -450,17 +512,16 @@ function bundleControls(){
       <label class="field">Начальное состояние<select name="template">${options([['empty','Пустой конфиг'],['copy','Скопировать конфиг и выбор сетей из '+b.id]],'empty')}</select></label>
       <button class="btn primary small">Добавить</button><div class="feedback" id="form-error"></div></form></details>`;
 }
-function caseDialog(id,f,g){
-  const b=bundle(),k=ck(id,f,g),v=coverage(release,platform,id,f,g), hist=history(b,k),last=hist[0], available=inRun(b,id)&&b.formats.includes(f);
-  const defaultCountry=last?.actual||(/^[A-Z]{2}$/.test(g)?g:'');
+function caseDialog(id,f){
+  const b=bundle(),k=ck(id,f),v=coverage(release,platform,id,f), hist=history(b,k),last=latestResult(hist), available=inRun(b,id)&&b.formats.includes(f);
   const timeline=hist.map(e=>`<div class="log">${chip(e.status,tones[e.status])} ${new Date(e.when).toLocaleString('ru-RU')} · ${esc(e.actual||'Страна не указана')}<div>${esc(e.comment||'')} ${e.url?href(e.url,'Отчёт'):''} ${safeUrl(e.logs)?href(safeUrl(e.logs),'Логи'):esc(e.logs||'')}</div></div>`).join('');
-  modal(name(id)+' · '+f,`<div class="inline">${badge(platform)} <b>${displayGeo(g)}</b> <span class="mono">${release}</span></div><div class="fine">Бандл · ${esc(b.id)} · адаптер ${releaseData().catalog[id].version}</div>
+  modal(name(id)+' · '+f,`<div class="inline">${badge(platform)} <span class="mono">${release}</span></div><div class="fine">Бандл · ${esc(b.id)} · адаптер ${releaseData().catalog[id].version}</div><div class="fine">Доступность по странам · ${esc(availability(id))}</div>
   <h3>Результат проверки</h3>${available?'':`<div class="note warn">${b.formats.includes(f)?'Сеть не взята в тест на этом бандле.':'В бандле недоступен этот формат.'}</div>`}
-  <form id="case-form" data-id="${id}" data-f="${f}" data-g="${g}"><fieldset style="border:0;padding:0" ${disabled(closed()||!available)}><div class="split"><label class="field">Статус<select name="status">${options(statusList,last?.status||'Не проверяли')}</select></label><label class="field">Фактическая страна (ISO)<input name="actual" placeholder="US" maxlength="2" value="${esc(defaultCountry)}"></label></div>
+  <form id="case-form" data-id="${id}" data-f="${f}"><fieldset style="border:0;padding:0" ${disabled(closed()||!available)}><div class="split"><label class="field">Статус<select name="status">${options(statusList,last?.status||'Не проверяли')}</select></label><label class="field">Фактическая страна (необязательно)<input name="actual" placeholder="US" maxlength="2" value="${esc(last?.actual||'')}"></label></div>
   <label class="field">Комментарий<input name="comment" placeholder="Что показала проверка"></label><label class="field">Ссылка на логи<input name="logs" type="url" placeholder="https://…"></label><div class="feedback" id="form-error"></div><div class="dialog-foot"><button class="btn primary">Записать результат</button></div></fieldset></form>
   <h3>История бандла</h3>${timeline||'<div class="fine">Прогонов пока нет.</div>'}
   <div class="divider"></div><h3>Перенос в следующий релиз</h3>
-  ${v.pass?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" data-id="${id}" data-f="${f}" data-g="${g}"><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> Не переносить эту проверку версии ${releaseData().catalog[id].version}</label><label class="field">Причина решения<input name="reason" value="${esc(v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`);
+  ${v.pass?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" data-id="${id}" data-f="${f}"><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> Не переносить эту проверку версии ${releaseData().catalog[id].version}</label><label class="field">Причина решения<input name="reason" value="${esc(v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`);
 }
 function compareDialog(){
   const cols=platforms.map((p,i)=>{
@@ -605,7 +666,7 @@ function importDialog(){
   runDraft=null;
   modal('Привязать QA-отчёт',`<div class="inline">${badge(platform)} <span class="mono">${release} · ${esc(bundle().id)}</span></div>
   <label class="field">Ссылка на вкладку Google Sheets<input id="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
-  <div class="split"><label class="field">Название прогона<input id="report-name" placeholder="Например, повторный прогон"></label><label class="field">Страна прогона, если её нет в строках<input id="report-country" placeholder="US" maxlength="2"></label></div>
+  <div class="split"><label class="field">Название прогона<input id="report-name" placeholder="Например, повторный прогон"></label><label class="field">Фактическая страна прогона (необязательно)<input id="report-country" placeholder="US" maxlength="2"></label></div>
   <label class="field">Строки отчёта (для закрытой таблицы)<textarea id="report-data" placeholder="Скопируйте ячейки с заголовками Network, Adv Type, Status, Logs, Comment Mediations"></textarea></label>
   <p class="fine">По ссылке читается доступная без входа вкладка. Для закрытой таблицы вставьте ячейки. Повторный импорт той же вкладки обновит этот прогон для выбранного бандла.</p>
   <div class="actions" style="margin-top:12px">${btn('Подставить пример','sample','small')}${btn('Только сохранить ссылку','link-only','small')}${btn('Проверить строки','preview','primary')}</div><div role="status" class="feedback" id="import-msg"></div><div id="preview"></div>`,true);
@@ -622,7 +683,7 @@ function analyzeRows(raw,params,overrides={}){
   const n=col('network','сеть'),f=col('advtype','adtype','format','формат'),s=col('status','статус'),g=col('country','geo','страна'),l=col('logs','логи'),c=col('commentmediations','comment','комментарий');
   const pl=col('platform','платформа'),sdk=col('cassdk','версияcas'),appId=col('bundle','бандл'),adapter=col('adapter','версияадаптера');
   if(Math.min(n,f,s)<0)throw Error('Не найдены заголовки Network, Adv Type и Status.');
-  const out=[],indexes=new Map(),planned=plan(),app=bundle();
+  const out=[],planned=plan(),app=bundle();
   for(const [i,row] of rows.entries()){
     if(!row.some(x=>String(x||'').trim()))continue;
     const val=j=>String(row[j]||'').trim(),rawName=val(n);
@@ -638,11 +699,8 @@ function analyzeRows(raw,params,overrides={}){
     else if(!format||!app.formats.includes(format))error='Формат недоступен в бандле';
     else if(!status)error='Неизвестный статус';
     else if(country&&!/^[A-Z]{2}$/.test(country))error='Нужен код страны';
-    const cases=error?[]:net.cases.filter(q=>q.f===format&&regionOk(q.g,country));
-    if(!error&&cases.length!==1)error=cases.length?'Неоднозначная страна':'Нет проверки для формата и страны';
-    const entry={i:i+2,rawName,id,format,rawFormat:val(f),status,rawStatus:val(s),actual:country,comment:val(c),logs:val(l),error,canMap,key:!error?ck(id,format,cases[0].g):''};
-    out.push(entry);
-    if(entry.key){const existing=indexes.get(entry.key);if(existing){existing.error=entry.error='Две строки на одну проверку'}else indexes.set(entry.key,entry)}
+    else if(!net.cases.some(q=>q.f===format))error='Формат вне плана релиза';
+    out.push({i:i+2,rawName,id,format,rawFormat:val(f),status,rawStatus:val(s),actual:country,comment:val(c),logs:val(l),error,canMap,key:!error?ck(id,format):''});
   }
   return out;
 }
@@ -652,7 +710,7 @@ function displayPreview(){
   const known=Object.keys(plan()).map(id=>[id,name(id)]);
   const existing=bundle().reports[runDraft.params.ref.key], nextKeys=new Set(accepted.map(e=>e.key));
   const removed=Object.keys(existing?.results||{}).filter(key=>!nextKeys.has(key)).length;
-  $('#preview').innerHTML=`<div class="divider"></div><h3>Предпросмотр</h3><p>К импорту ${accepted.length} · Пропущено ${entries.length-accepted.length}</p>${existing?`<p class="note ${removed?'warn':''}">Обновление привязанного прогона. Строк прежнего импорта, которые будут удалены: ${removed}.</p>`:''}
+  $('#preview').innerHTML=`<div class="divider"></div><h3>Предпросмотр</h3><p>К импорту ${accepted.length} строк для ${nextKeys.size} проверок · Пропущено ${entries.length-accepted.length}</p>${existing?`<p class="note ${removed?'warn':''}">Обновление привязанного прогона. Проверок в прежнем импорте, которые будут удалены: ${removed}.</p>`:''}
   ${unknown.map(raw=>`<label class="field">Сопоставить «${esc(raw)}»<select data-map="${esc(raw)}">${options([['','Пропустить'],...known],'')}</select></label>`).join('')}
   <div class="table-wrap" style="max-height:260px"><table><thead><tr><th>Строка</th><th>Сеть</th><th>Формат</th><th>Страна</th><th>Результат</th></tr></thead><tbody>${entries.map(e=>`<tr><td>${e.i}</td><td>${esc(e.id?name(e.id):e.rawName)}</td><td>${esc(e.rawFormat)}</td><td>${esc(e.actual||'—')}</td><td>${e.error?chip(e.error,'warn'):chip(e.status,tones[e.status])}</td></tr>`).join('')}</tbody></table></div>
   <div class="dialog-foot">${btn('Импортировать · '+accepted.length,'apply-import','primary',disabled(!accepted.length))}</div>`;
@@ -679,10 +737,17 @@ function finishReport(linkOnly){
     const {ref,actual,title}=linkOnly?importParams():runDraft.params;
     const b=bundle(),previous=b.reports[ref.key],when=new Date().toISOString();
     const results=linkOnly?previous?.results||{}:{};
-    if(!linkOnly)for(const e of runDraft.entries.filter(e=>!e.error)){
-      const value={status:e.status,actual:e.actual,logs:e.logs,comment:e.comment};
-      const prior=previous?.results?.[e.key];
-      results[e.key]={...value,when:prior&&Object.keys(value).every(k=>value[k]===prior[k])?prior.when||previous.when:when};
+    if(!linkOnly){
+      for(const e of runDraft.entries.filter(e=>!e.error)){
+        (results[e.key]??=[]).push({status:e.status,actual:e.actual,logs:e.logs,comment:e.comment});
+      }
+      for(const [key,attempts] of Object.entries(results)){
+        const prior=previous?.results?.[key];
+        const unchanged=prior?.length===attempts.length&&attempts.every((value,i)=>
+          !prior[i].legacyRegion&&Object.keys(value).every(field=>value[field]===prior[i][field])
+        );
+        results[key]=unchanged?prior:attempts.map(value=>({...value,when}));
+      }
     }
     b.reports[ref.key]={url:ref.url,name:title||previous?.name||'QA-отчёт',country:actual||previous?.country||'',when,results};
     save();closeModal();render();toast(linkOnly?'Ссылка сохранена':'Результаты импортированы');
@@ -694,14 +759,14 @@ async function copyText(text,title){
   catch{modal(title,`<label class="field">Выделите и скопируйте текст<textarea readonly id="copy-text">${esc(text)}</textarea></label>`);$('#copy-text').select()}
 }
 function checklistText(){
-  const rows=[['Network','Adv Type','Условие страны','Country','Status','Logs','Comment Mediations','Platform','CAS SDK','Bundle','Adapter']];
+  const rows=[['Network','Adv Type','Доступность по странам','Country','Status','Logs','Comment Mediations','Platform','CAS SDK','Bundle','Adapter']];
   const app=bundle();
   for(const n of Object.values(plan()).sort((a,b)=>name(a.id).localeCompare(name(b.id)))){
     if(!inRun(app,n.id))continue;
     for(const c of n.cases){
       if(!app.formats.includes(c.f))continue;
-      const last=history(app,ck(n.id,c.f,c.g))[0];
-      rows.push([name(n.id),c.f,displayGeo(c.g),last?.actual||'',last?.status||statusList[0],last?.logs||'',last?.comment||'',platform,release,app.id,releaseData().catalog[n.id].version]);
+      const last=latestResult(history(app,ck(n.id,c.f)));
+      rows.push([name(n.id),c.f,availability(n.id),last?.actual||'',last?.status||statusList[0],last?.logs||'',last?.comment||'',platform,release,app.id,releaseData().catalog[n.id].version]);
     }
   }
   const safeCell=v=>{const s=String(v).replace(/[\r\n\t]+/g,' ');return /^\s*[=+@-]/.test(s)?"'"+s:s};
@@ -711,7 +776,7 @@ function commitDialog(msg){save();closeModal();render();toast(msg)}
 function formError(msg){const el=$('#form-error');if(el)el.textContent=msg;else toast(msg)}
 document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-action]');if(!target||target.disabled)return;
-  const {action,id,f,g}=target.dataset;
+  const {action,id,f}=target.dataset;
   switch(action){
     case 'close':closeModal();break;
     case 'sources':sourcesDialog();break;
@@ -730,7 +795,7 @@ document.addEventListener('click',async event=>{
       break;
     }
     case 'network':networkDialog(id);break;
-    case 'case':caseDialog(id,f,g);break;
+    case 'case':caseDialog(id,f);break;
     case 'lock':{
       const row=db.releases[release];
       if(!row.closed){row.frozen=Object.fromEntries(platforms.map(p=>[p,JSON.parse(JSON.stringify(plan(release,p)))]));row.closed=true}
@@ -746,7 +811,7 @@ document.addEventListener('click',async event=>{
     case 'copy-checklist':await copyText(checklistText(),'Чек-лист для Google Sheets');break;
     case 'import':if(!closed())importDialog();break;
     case 'sample':
-      ++importEpoch;runDraft=null;$('#preview').innerHTML='';$('#report-url').value=exampleUrl;$('#report-data').value=DATA.example.map(row=>row.map(v=>v??'').join('\t')).join('\n');$('#report-name').value='Пример QA-анализа';$('#report-country').value='';$('#import-msg').textContent='В примере нет страны. Укажите её для проверок с географическим условием.';break;
+      ++importEpoch;runDraft=null;$('#preview').innerHTML='';$('#report-url').value=exampleUrl;$('#report-data').value=DATA.example.map(row=>row.map(v=>v??'').join('\t')).join('\n');$('#report-name').value='Пример QA-анализа';$('#report-country').value='';$('#import-msg').textContent='В примере фактическая страна не указана.';break;
     case 'preview':await previewReport();break;
     case 'apply-import':if(runDraft)finishReport(false);break;
     case 'link-only':finishReport(true);break;
@@ -795,7 +860,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();if(closed())return;
-  const form=e.target,data=new FormData(form),b=bundle(),{id,f,g}=form.dataset;
+  const form=e.target,data=new FormData(form),b=bundle(),{id,f}=form.dataset;
   const text=k=>String(data.get(k)||'').trim();
   switch(form.getAttribute('id')){
     case 'bundle-form':{
@@ -809,20 +874,19 @@ document.addEventListener('submit',e=>{
     case 'case-form':{
       const actual=text('actual').toUpperCase(),status=text('status'),logs=text('logs');
       if(actual&&!/^[A-Z]{2}$/.test(actual)){formError('Нужен двухбуквенный код страны.');return}
-      if(status==='Pass'&&!regionOk(g,actual)){formError('Для Pass укажите страну, соответствующую условию проверки.');return}
       if(logs&&!safeUrl(logs)){formError('Укажите ссылку HTTP или HTTPS.');return}
-      (b.manual[ck(id,f,g)]??=[]).push({when:new Date().toISOString(),status,actual,comment:text('comment'),logs});save();render();caseDialog(id,f,g);toast('Результат записан');break;
+      (b.manual[ck(id,f)]??=[]).push({when:new Date().toISOString(),status,actual,comment:text('comment'),logs});save();render();caseDialog(id,f);toast('Результат записан');break;
     }
     case 'waive-form':{
       const reason=text('reason');
       if(data.has('skip')&&!reason){const input=form.elements.reason;input.setCustomValidity('Укажите причину решения');input.reportValidity();input.setCustomValidity('');return}
-      if(data.has('skip'))state().waive[ck(id,f,g)]=reason;else delete state().waive[ck(id,f,g)];
-      save();render();caseDialog(id,f,g);toast('Решение о переносе сохранено');break;
+      if(data.has('skip'))state().waive[ck(id,f)]=reason;else delete state().waive[ck(id,f)];
+      save();render();caseDialog(id,f);toast('Решение о переносе сохранено');break;
     }
   }
 });
 $('#dialog').addEventListener('cancel',()=>{openNetwork='';runDraft=null;++importEpoch});
-window.addEventListener('storage',e=>{if(e.key===STORE&&e.newValue){try{const next=JSON.parse(e.newValue);if(next.schema!==1)return;db=next;memo.clear();if($('#dialog').open)closeModal();render();toast('Данные обновлены в другой вкладке')}catch{}}});
+window.addEventListener('storage',e=>{if(e.key===STORE&&e.newValue){try{const next=JSON.parse(e.newValue);if(next.schema!==2)return;db=next;memo.clear();if($('#dialog').open)closeModal();render();toast('Данные обновлены в другой вкладке')}catch{}}});
 window.addEventListener('hashchange',()=>{const h=new URLSearchParams(location.hash.slice(1));if(tags.includes(h.get('release')))release=h.get('release');if(platforms.includes(h.get('platform')))platform=h.get('platform');if($('#dialog').open)closeModal();resetList();render()});
 $('#mark').innerHTML=icon('layers');
 render();
