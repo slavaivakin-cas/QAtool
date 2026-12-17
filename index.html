@@ -29,6 +29,8 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 .sort-header[aria-pressed="true"] .sort-arrow{color:var(--blue)}
 .type-column{white-space:nowrap}
 .format-column{max-width:220px;min-width:125px;color:var(--muted)}
+.case-context{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px}
+.case-context .bundle-select{max-width:min(62vw,280px)}
 .source-state{color:var(--muted);font-size:12px}.source-state.warn{color:#8a5615}
 @media(max-width:920px){.bundle-tools{padding-left:14px;padding-right:14px}.table-wrap table{min-width:780px}.prep-panel table{min-width:600px}}
 @media(max-width:640px){
@@ -56,7 +58,7 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 <main class="wrap"><div class="crumb" id="crumb"></div><div class="hero"><div><h1>Адаптеры сетей</h1><div class="meta" id="release-meta"></div></div><label class="selectwrap release-control"><span>Релиз SDK</span><select id="release" aria-label="Релиз SDK"></select></label></div>
 <div class="platforms" id="platforms" aria-label="Платформы"></div><div class="switchrow"><nav class="tabs" id="tabs" aria-label="Разделы релиза"></nav><button class="btn small" data-action="compare">Сравнить платформы</button></div>
 <div id="content"></div><footer class="footer"><span>Бандлы и начальные результаты демонстрационные.</span><span id="source-summary" class="source-state" role="status"></span><span id="save-note">Изменения сохраняются в этом браузере</span></footer></main>
-<dialog id="dialog" aria-labelledby="dialog-title"><header class="dialog-head"><div class="modal-title" id="dialog-title"></div><button class="iconbtn" aria-label="Закрыть" data-action="close">✕</button></header><div class="dialog-body" id="dialog-body"></div></dialog>
+<dialog id="dialog" aria-labelledby="dialog-heading"><header class="dialog-head"><div class="modal-title" id="dialog-title"></div><button class="iconbtn" aria-label="Закрыть" data-action="close">✕</button></header><div class="dialog-body" id="dialog-body"></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script type="application/json" id="external-snapshot">{"sheet":{"date":"2026-12-17","rows":{"applovin":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"Any","tier":"1"},"apptimism":{"formats":["Interstitial","Rewarded"],"geo":"Any","tier":null},"facebook":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any except ru","tier":"2"},"bidease":{"formats":["Banner","Interstitial","Rewarded"],"geo":"USA","tier":"3"},"bidmachine":{"formats":["Banner","Interstitial","Rewarded"],"geo":"USA","tier":null},"bigo":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"USA, ru","tier":"2"},"bluesea":{"formats":["Banner","Interstitial","Rewarded"],"geo":"USA","tier":"3"},"cas-exchange":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":"3"},"chartboost":{"formats":["Banner","Interstitial","Rewarded"],"geo":"Any","tier":"3"},"cas-promo":{"formats":["Banner","Interstitial","Rewarded"],"geo":"Any","tier":"3"},"displayio":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":null},"fyber":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":null},"google":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"Any except ru","tier":"1"},"googlenext":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"Any except ru","tier":null},"hyprmx":{"formats":["Banner","Interstitial","Rewarded"],"geo":"USA","tier":"3"},"inmobi":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":"2"},"ironsource":{"formats":["Banner","Interstitial","Rewarded"],"geo":"Any","tier":"3"},"kidoz":{"formats":["Banner","Interstitial","Rewarded"],"geo":"Any","tier":"3"},"vungle":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"Any","tier":"2"},"maticoo":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"Any","tier":"3"},"mintegral":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"Any","tier":"2"},"moloco":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":"2"},"monetrix":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":"2"},"ogury":{"formats":["Banner","Interstitial","Rewarded"],"geo":"USA","tier":"3"},"pangle":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"Any except ru","tier":"2"},"prado":{"formats":["Banner","Interstitial","Rewarded"],"geo":"Any","tier":"3"},"pubmatic":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":null},"smaato":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":null},"startio":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":"3"},"superawesome":{"formats":["Interstitial","Rewarded"],"geo":"Any","tier":null},"unity":{"formats":["Banner","Interstitial","Rewarded"],"geo":"Any","tier":"1"},"verve":{"formats":["Banner","Interstitial","Rewarded","Native"],"geo":"Any","tier":"3"},"yango":{"formats":["Banner","Interstitial","Rewarded","AppOpen","Native"],"geo":"ru","tier":"2"},"ysonetwork":{"formats":["Banner","Interstitial","Rewarded"],"geo":"Any","tier":"2"}}},"optimal":{"date":"2026-12-17","rows":{"applovin":true,"apptimism":false,"facebook":true,"bidease":false,"bidmachine":false,"bigo":true,"bluesea":false,"cas-exchange":true,"chartboost":false,"cas-promo":false,"displayio":false,"fyber":false,"google":true,"googlenext":false,"hyprmx":false,"inmobi":true,"ironsource":true,"kidoz":false,"vungle":true,"maticoo":false,"mintegral":true,"moloco":true,"monetrix":true,"ogury":false,"pangle":true,"prado":false,"pubmatic":false,"smaato":false,"startio":false,"superawesome":false,"unity":true,"verve":false,"yango":true,"ysonetwork":true}}}</script>
 <script type="application/json" id="snapshot">{"seeds":{"applovin":{"name":"applovin","label":"AppLovin"},"apptimism":{"name":"apptimism","label":"Apptimism"},"facebook":{"name":"audienceNetwork","label":"Audience Network"},"bidease":{"name":"bidease","label":"Bidease"},"bidmachine":{"name":"bidmachine","label":"BidMachine"},"bigo":{"name":"bigoAds","label":"Bigo Ads"},"bluesea":{"name":"bluesea","label":"BlueSea"},"cas-exchange":{"name":"casExchange","label":"CasExchange"},"chartboost":{"name":"chartboost","label":"Chartboost"},"cas-promo":{"name":"crossPromo","label":"CrossPromo"},"displayio":{"name":"displayIO","label":"Display.io"},"fyber":{"name":"dtExchange","label":"DT Exchange"},"google":{"name":"googleAds","label":"Google AdMob"},"googlenext":{"name":"googleAdsNext","label":"Google Ads Next"},"hyprmx":{"name":"hyprMX","label":"HyprMX"},"inmobi":{"name":"inmobi","label":"InMobi"},"ironsource":{"name":"ironSource","label":"ironSource"},"kidoz":{"name":"kidoz","label":"Kidoz"},"vungle":{"name":"liftoffMonetize","label":"Liftoff Monetize"},"maticoo":{"name":"maticoo","label":"Maticoo"},"mintegral":{"name":"mintegral","label":"Mintegral"},"moloco":{"name":"moloco","label":"Moloco"},"monetrix":{"name":"monetrix","label":"Monetrix"},"ogury":{"name":"ogury","label":"Ogury"},"pangle":{"name":"pangle","label":"Pangle"},"prado":{"name":"prado","label":"Prado"},"pubmatic":{"name":"pubmatic","label":"PubMatic"},"smaato":{"name":"smaato","label":"Smaato"},"startio":{"name":"startIO","label":"Start.io"},"superawesome":{"name":"superAwesome","label":"SuperAwesome"},"unity":{"name":"unityAds","label":"Unity Ads"},"verve":{"name":"verve","label":"Verve"},"yango":{"name":"yangoAds","label":"Yango Ads"},"ysonetwork":{"name":"ysoNetwork","label":"YsoNetwork"}},"configs":{"Android":{"applovin":{"configured":true},"ironsource":{"configured":true},"unity":{"configured":true},"vungle":{"configured":true},"inmobi":{"configured":true},"fyber":{"configured":false},"mintegral":{"configured":true},"pangle":{"configured":true},"bigo":{"configured":true},"startio":{"configured":false},"verve":{"configured":false},"monetrix":{"configured":true},"moloco":{"configured":true},"maticoo":{"configured":true},"apptimism":{"configured":false}},"iOS":{"applovin":{"configured":true},"ironsource":{"configured":true},"unity":{"configured":true},"google":{"configured":true},"vungle":{"configured":true},"fyber":{"configured":false},"mintegral":{"configured":true},"pangle":{"configured":true},"bigo":{"configured":true},"yango":{"configured":false},"facebook":{"configured":true},"ogury":{"configured":true},"pubmatic":{"configured":false},"maticoo":{"configured":true},"bidease":{"configured":true},"moloco":{"configured":true}}},"example":[["Network","Adv Type","Status","Logs","Comment Mediations"],["AppLovin","Interstitial","Pass","Logs"],["AppLovin","Rewarded","Pass"],["AppLovin","Banner","Pass"],["ironSource","Interstitial","Pass","Logs"],["ironSource","Rewarded","Pass"],["ironSource","Banner","Fail","","Не удалось отловить рекламу"],["UnityADS","Interstitial","Pass","Logs"],["UnityADS","Rewarded","Pass"],["UnityADS","Banner","Pass"],["Vungle","Interstitial","Inconclusive","Logs","Не удалось отловить рекламу от Vungle, реклама была только от AppLovin"],["Vungle","Rewarded","Inconclusive","","Не удалось отловить рекламу от Vungle, реклама была только от AppLovin"],["Vungle","Banner","Pass"],["AdMob","Interstitial","Pass","Logs"],["AdMob","Rewarded","Pass"],["AdMob","Banner","Pass"],["Mintegral","Interstitial","Pass","Logs"],["Mintegral","Rewarded","Pass"],["Mintegral","Banner","Pass"],["Pangle","Interstitial","Inconclusive","Logs","Не удалось отловить рекламу от Pangle, реклама была только от AppLovin"],["Pangle","Rewarded","Inconclusive","","Не удалось отловить рекламу от Pangle, реклама была только от AppLovin"],["Pangle","Banner","Inconclusive","","Не удалось отловить рекламу от Pangle, реклама была только от AppLovin"],["Bigo","Interstitial","Inconclusive","Logs","Не удалось отловить рекламу от Bigo, реклама была только от AppLovin"],["Bigo","Rewarded","Inconclusive","","Не удалось отловить рекламу от Bigo, реклама была только от AppLovin"],["Bigo","Banner","Pass"],["Facebook","Interstitial","Inconclusive","Logs","Не удалось отловить рекламу от Facebook, реклама была только от AppLovin"],["Facebook","Rewarded","Inconclusive","","Не удалось отловить рекламу от Facebook, реклама была только от AppLovin"],["Facebook","Banner","Fail","","Не удалось отловить рекламу"],["Ogury","Interstitial","Inconclusive","Logs","Не удалось отловить рекламу от Ogury, реклама была только от AppLovin"],["Ogury","Rewarded","Inconclusive","","Не удалось отловить рекламу от Ogury, реклама была только от AppLovin"],["Ogury","Banner","Inconclusive","","Не удалось отловить рекламу от Ogury, реклама была только от AppLovin"],["PubMatic","Interstitial","Need setup","","Not included"],["PubMatic","Rewarded","Need setup","","Not included"],["PubMatic","Banner","Need setup","","Not included"],["Maticoo","Interstitial","Pass","Logs"],["Maticoo","Rewarded","Pass"],["Maticoo","Banner","Pass"],["Bidease","Interstitial","Fail","Logs","Не удалось отловить рекламу"],["Bidease","Rewarded","Fail","","Не удалось отловить рекламу"],["Bidease","Banner","Fail","","Не удалось отловить рекламу"],["Yango","Interstitial","Need setup","","Отключено"],["Yango","Rewarded","Need setup","","Отключено"],["Yango","Banner","Need setup","","Отключено"],["Verve","Interstitial","Need setup","","Отключено"],["Verve","Rewarded","Need setup","","Отключено"],["Verve","Banner","Need setup","","Отключено"],["Moloco","Interstitial","Inconclusive","Logs","Не удалось отловить рекламу от Moloco, реклама была только от AppLovin"],["Moloco","Rewarded","Inconclusive","","Не удалось отловить рекламу от Moloco, реклама была только от AppLovin"],["Moloco","Banner","Inconclusive","","Не удалось отловить рекламу от Moloco, реклама была только от AppLovin"]],"releases":{"4.8.4-beta1":{"Android":{"catalog":{"applovin":{"version":"13.6.4.1","previous":"13.6.4.1"},"facebook":{"version":"6.22.0.1","previous":"6.22.0.1"},"bidease":{"version":"3.0.2.0","previous":"3.0.0.0"},"bidmachine":{"version":"3.8.0.0"},"bigo":{"version":"6.1.0.0","previous":"6.1.0.0"},"bluesea":{"version":"1.9.0.1","previous":"1.9.0.0"},"cas-exchange":{"version":"4.6.6","previous":"4.6.6"},"chartboost":{"version":"9.14.1.0","previous":"9.14.1.0"},"cas-promo":{"version":"4.7.1","previous":"4.7.1"},"displayio":{"version":"5.8.2.0","previous":"5.8.1.0"},"fyber":{"version":"8.5.0.0","previous":"8.4.7.1"},"google":{"version":"25.5.0.0","previous":"25.5.0.0"},"googlenext":{"version":"1.6.0.0","previous":"1.5.0.0"},"hyprmx":{"version":"6.4.7.0","previous":"6.4.7.0"},"inmobi":{"version":"11.5.0.1","previous":"11.4.1.0"},"ironsource":{"version":"9.7.0.0","previous":"9.6.0.1"},"kidoz":{"version":"10.1.9.0","previous":"10.1.9.0"},"vungle":{"version":"7.7.9.0","previous":"7.7.9.0"},"maticoo":{"version":"2.0.7.1","previous":"2.0.7.1"},"mintegral":{"version":"17.1.91.0","previous":"17.1.81.1"},"moloco":{"version":"4.13.0.0","previous":"4.12.0.0"},"monetrix":{"version":"1.4.0.5","previous":"1.4.0.2"},"ogury":{"version":"6.3.1.0","previous":"6.3.1.0"},"pangle":{"version":"8.3.0.5","previous":"8.3.0.4"},"prado":{"version":"10.1.9.0","previous":"10.1.9.0"},"pubmatic":{"version":"5.4.1.0","previous":"5.4.1.0"},"smaato":{"version":"23.2.3.0","previous":"23.2.2.0"},"startio":{"version":"5.3.1.0","previous":"5.3.1.0"},"superawesome":{"version":"10.4.0.0","previous":"10.3.2.0"},"unity":{"version":"4.21.0.0","previous":"4.20.1.0"},"verve":{"version":"3.9.3.0","previous":"3.9.2.0"},"yango":{"version":"8.6.0.0","previous":"8.5.0.0"},"ysonetwork":{"version":"1.3.9.0","previous":"1.3.9.0"}},"changes":{"bidease":{"kind":"update","listed":["3.0.2.0"]},"bluesea":{"kind":"update","listed":["1.9.0.1"]},"chartboost":{"kind":"update","listed":["9.14.1.0"]},"displayio":{"kind":"update","listed":["5.8.2.0"]},"googlenext":{"kind":"update","listed":["1.6.0.0"]},"inmobi":{"kind":"update","listed":["11.5.0.1"]},"ironsource":{"kind":"update","listed":["9.7.0.0"]},"mintegral":{"kind":"update","listed":["17.1.91.0"]},"moloco":{"kind":"update","listed":["4.13.0.0"]},"monetrix":{"kind":"update","listed":["1.4.0.5"]},"pangle":{"kind":"update","listed":["8.2.0.5"]},"smaato":{"kind":"update","listed":["23.2.3.0"]},"superawesome":{"kind":"update","listed":["10.4.0.0"]},"unity":{"kind":"update","listed":["4.21.0.0"]},"verve":{"kind":"update","listed":["3.9.3.0"]},"yango":{"kind":"update","listed":["8.6.0.0"]},"bidmachine":{"kind":"new","listed":["3.8.0.0"]}},"date":"2026-10-23"},"iOS":{"catalog":{"applovin":{"version":"13.6.4.2","previous":"13.6.4.1"},"facebook":{"version":"6.22.0.1","previous":"6.22.0.1"},"bidmachine":{"version":"3.8.2.0"},"bidease":{"version":"3.0.2.0","previous":"3.0.0.0"},"bigo":{"version":"6.1.0.0","previous":"6.1.0.0"},"bluesea":{"version":"1.9.1.0","previous":"1.9.0.0"},"cas-exchange":{"version":"4.6.3.0","previous":"4.6.3.0"},"chartboost":{"version":"9.14.2.0","previous":"9.14.2.0"},"cas-promo":{"version":"4.8.0.0","previous":"4.8.0.0"},"fyber":{"version":"8.5.1.0","previous":"8.5.0.0"},"displayio":{"version":"4.8.2.0","previous":"4.8.1.0"},"google":{"version":"13.11.0.0","previous":"13.11.0.0"},"hyprmx":{"version":"6.4.7.0","previous":"6.4.7.0"},"inmobi":{"version":"11.5.0.1","previous":"11.5.0.0"},"ironsource":{"version":"9.7.0.0","previous":"9.6.0.1"},"kidoz":{"version":"10.1.5.1","previous":"10.1.5.1"},"vungle":{"version":"7.7.8.0","previous":"7.7.7.1"},"maticoo":{"version":"2.3.2.0","previous":"2.3.1.0"},"mintegral":{"version":"8.1.8.0","previous":"8.1.7.1"},"moloco":{"version":"4.11.1.0","previous":"4.10.0.0"},"monetrix":{"version":"1.3.0.1","previous":"1.3.0.0"},"ogury":{"version":"5.3.1.0","previous":"5.3.1.0"},"pangle":{"version":"8.3.0.9.0","previous":"8.3.0.8.0"},"prado":{"version":"10.1.5.1","previous":"10.1.5.1"},"pubmatic":{"version":"5.4.1.0","previous":"5.4.0.0"},"smaato":{"version":"23.2.3.0","previous":"23.2.2.0"},"startio":{"version":"4.15.0.0","previous":"4.14.0.0"},"superawesome":{"version":"9.4.0.1","previous":"9.4.0.1"},"unity":{"version":"4.21.0.0","previous":"4.20.1.0"},"verve":{"version":"3.9.3.0","previous":"3.9.2.0"},"yango":{"version":"8.6.0.0","previous":"8.6.0.0"},"ysonetwork":{"version":"1.2.1.0","previous":"1.2.1.0"}},"changes":{"bidease":{"kind":"update","listed":["3.0.2.0"]},"bluesea":{"kind":"update","listed":["1.9.1.0"]},"chartboost":{"kind":"update","listed":["9.14.2.0"]},"displayio":{"kind":"update","listed":["4.8.2.0"]},"fyber":{"kind":"update","listed":["8.5.1.0"]},"google":{"kind":"update","listed":["13.11.0.0"]},"hyprmx":{"kind":"update","listed":["6.4.7.0"]},"inmobi":{"kind":"update","listed":["11.5.0.1"]},"ironsource":{"kind":"update","listed":["9.7.0.0"]},"vungle":{"kind":"update","listed":["7.7.8.0"]},"maticoo":{"kind":"update","listed":["2.3.2.0"]},"mintegral":{"kind":"update","listed":["8.1.8.0"]},"moloco":{"kind":"update","listed":["4.11.1.0"]},"monetrix":{"kind":"update","listed":["1.3.0.1"]},"pangle":{"kind":"update","listed":["8.3.0.9.0"]},"pubmatic":{"kind":"update","listed":["5.4.1.0"]},"smaato":{"kind":"update","listed":["23.2.3.0"]},"startio":{"kind":"update","listed":["4.15.0.0"]},"unity":{"kind":"update","listed":["4.21.0.0"]},"verve":{"kind":"update","listed":["3.9.3.0"]},"bidmachine":{"kind":"new","listed":["3.8.2.0"]}},"date":"2026-10-23"}},"4.8.5-beta1":{"Android":{"catalog":{"applovin":{"version":"13.7.0.0","previous":"13.6.4.1"},"apptimism":{"version":"0.2.3.0"},"facebook":{"version":"6.22.0.2","previous":"6.22.0.1"},"bidease":{"version":"3.0.3.0","previous":"3.0.2.0"},"bidmachine":{"version":"3.8.0.1","previous":"3.8.0.0"},"bigo":{"version":"6.2.0.0","previous":"6.1.0.0"},"bluesea":{"version":"1.9.0.1","previous":"1.9.0.1"},"cas-exchange":{"version":"4.6.6","previous":"4.6.6"},"chartboost":{"version":"9.14.1.0","previous":"9.14.1.0"},"cas-promo":{"version":"4.7.1","previous":"4.7.1"},"displayio":{"version":"5.8.2.0","previous":"5.8.2.0"},"fyber":{"version":"8.5.1.0","previous":"8.5.0.0"},"google":{"version":"25.5.0.0","previous":"25.5.0.0"},"googlenext":{"version":"1.6.0.0","previous":"1.6.0.0"},"hyprmx":{"version":"6.4.7.0","previous":"6.4.7.0"},"inmobi":{"version":"11.5.1.0","previous":"11.5.0.1"},"ironsource":{"version":"9.8.0.0","previous":"9.7.0.0"},"kidoz":{"version":"10.1.9.0","previous":"10.1.9.0"},"vungle":{"version":"7.8.0.0","previous":"7.7.9.0"},"maticoo":{"version":"2.0.7.2","previous":"2.0.7.1"},"mintegral":{"version":"17.2.21.0","previous":"17.1.91.0"},"moloco":{"version":"4.14.1.0","previous":"4.13.0.0"},"monetrix":{"version":"1.4.0.6","previous":"1.4.0.5"},"ogury":{"version":"6.3.1.0","previous":"6.3.1.0"},"pangle":{"version":"8.4.0.5","previous":"8.3.0.5"},"prado":{"version":"10.1.9.0","previous":"10.1.9.0"},"pubmatic":{"version":"5.4.1.0","previous":"5.4.1.0"},"smaato":{"version":"23.2.3.0","previous":"23.2.3.0"},"startio":{"version":"5.5.1.0","previous":"5.3.1.0"},"superawesome":{"version":"10.4.0.0","previous":"10.4.0.0"},"unity":{"version":"4.22.0.0","previous":"4.21.0.0"},"verve":{"version":"3.10.0.0","previous":"3.9.3.0"},"yango":{"version":"8.6.0.0","previous":"8.6.0.0"},"ysonetwork":{"version":"1.3.9.0","previous":"1.3.9.0"}},"changes":{"applovin":{"kind":"update","listed":["13.7.0.0"]},"bigo":{"kind":"update","listed":["6.2.0.0"]},"bidmachine":{"kind":"update","listed":["3.8.0.1"]},"facebook":{"kind":"update","listed":["6.22.0.2"]},"fyber":{"kind":"update","listed":["8.5.1.0"]},"inmobi":{"kind":"update","listed":["11.5.1.0"]},"ironsource":{"kind":"update","listed":["9.8.0.0"]},"mintegral":{"kind":"update","listed":["17.2.21.0"]},"maticoo":{"kind":"update","listed":["2.0.7.2"]},"verve":{"kind":"update","listed":["3.9.3.1","3.10.0.0"]},"monetrix":{"kind":"update","listed":["1.4.0.6"]},"pangle":{"kind":"update","listed":["8.4.0.5"]},"startio":{"kind":"update","listed":["5.5.1.0"]},"unity":{"kind":"update","listed":["4.22.0.0"]},"vungle":{"kind":"update","listed":["7.8.0.0"]},"apptimism":{"kind":"new","listed":["0.2.3.0"]}},"date":"2026-11-19"},"iOS":{"catalog":{"applovin":{"version":"13.7.0.0","previous":"13.6.4.2"},"facebook":{"version":"6.22.1.0","previous":"6.22.0.1"},"bidmachine":{"version":"3.8.2.1","previous":"3.8.2.0"},"bidease":{"version":"3.0.3.0","previous":"3.0.2.0"},"bigo":{"version":"6.2.0.0","previous":"6.1.0.0"},"bluesea":{"version":"1.9.1.0","previous":"1.9.1.0"},"cas-exchange":{"version":"4.6.3.0","previous":"4.6.3.0"},"chartboost":{"version":"9.14.2.0","previous":"9.14.2.0"},"cas-promo":{"version":"4.8.0.0","previous":"4.8.0.0"},"fyber":{"version":"8.5.2.0","previous":"8.5.1.0"},"displayio":{"version":"4.8.2.0","previous":"4.8.2.0"},"google":{"version":"13.13.0.0","previous":"13.11.0.0"},"hyprmx":{"version":"6.4.7.0","previous":"6.4.7.0"},"inmobi":{"version":"11.5.0.1","previous":"11.5.0.1"},"ironsource":{"version":"9.8.0.0","previous":"9.7.0.0"},"kidoz":{"version":"10.1.5.1","previous":"10.1.5.1"},"vungle":{"version":"7.8.0.0","previous":"7.7.8.0"},"maticoo":{"version":"2.3.3.0","previous":"2.3.2.0"},"mintegral":{"version":"8.1.9.0","previous":"8.1.8.0"},"moloco":{"version":"4.12.0.0","previous":"4.11.1.0"},"monetrix":{"version":"1.3.0.1","previous":"1.3.0.1"},"ogury":{"version":"5.4.0.0","previous":"5.3.1.0"},"pangle":{"version":"8.4.0.8.0","previous":"8.3.0.9.0"},"prado":{"version":"10.1.5.1","previous":"10.1.5.1"},"pubmatic":{"version":"5.6.0.0","previous":"5.4.1.0"},"smaato":{"version":"23.2.3.0","previous":"23.2.3.0"},"startio":{"version":"4.15.0.0","previous":"4.15.0.0"},"superawesome":{"version":"9.4.0.1","previous":"9.4.0.1"},"unity":{"version":"4.22.0.0","previous":"4.21.0.0"},"verve":{"version":"3.9.3.1","previous":"3.9.3.0"},"yango":{"version":"8.7.0.0","previous":"8.6.0.0"},"ysonetwork":{"version":"1.2.1.0","previous":"1.2.1.0"}},"changes":{"applovin":{"kind":"update","listed":["13.7.0.0"]},"facebook":{"kind":"update","listed":["6.22.1.0"]},"bigo":{"kind":"update","listed":["6.2.0.0"]},"google":{"kind":"update","listed":["13.13.0.0"]},"ironsource":{"kind":"update","listed":["9.8.0.0"]},"vungle":{"kind":"update","listed":["7.8.0.0"]},"mintegral":{"kind":"update","listed":["8.1.9.0"]},"ogury":{"kind":"update","listed":["5.4.0.0"]},"pangle":{"kind":"update","listed":["8.4.0.8.0"]},"pubmatic":{"kind":"update","listed":["5.6.0.0"]},"unity":{"kind":"update","listed":["4.22.0.0"]},"yango":{"kind":"update","listed":["8.7.0.0"]},"bidmachine":{"kind":"update","listed":["3.8.2.1"]},"fyber":{"kind":"update","listed":["8.5.2.0"]},"maticoo":{"kind":"update","listed":["2.3.3.0"]},"verve":{"kind":"update","listed":["3.9.3.1"]},"bidease":{"kind":"update","listed":["3.0.3.0"]},"moloco":{"kind":"update","listed":["4.12.0.0"]}},"date":"2026-11-19"}}}}</script>
@@ -65,6 +67,7 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 const DATA=JSON.parse(document.getElementById('snapshot').textContent);
 const tags=Object.keys(DATA.releases), [oldTag,newTag]=tags, platforms=['Android','iOS'];
 const formatList=['Banner','Interstitial','Rewarded','AppOpen','Native'];
+const fullMaxPreset=new Set(['inmobi','pangle','vungle','cas-exchange','ysonetwork','google','ironsource','unity','chartboost','fyber','ogury']);
 const statusList=['Не проверяли','Pass','Fail','Inconclusive','Need setup'];
 const tones={'Не проверяли':'none',Pass:'ok',Fail:'fail',Inconclusive:'warn','Need setup':'info'};
 const rankText={high:'Высокий',medium:'Средний',low:'Низкий',none:'Нет данных'};
@@ -82,7 +85,7 @@ const ck=(id,f)=>id+'|'+f;
 const dateText=s=>new Date(s+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 const d=new URLSearchParams(location.hash.slice(1));
 let release=tags.includes(d.get('release'))?d.get('release'):newTag, platform=platforms.includes(d.get('platform'))?d.get('platform'):'Android';
-let view='networks', query='',filter='all', openNetwork='',runDraft=null;
+let view='networks', query='',filter='all',openNetwork=null,runDraft=null;
 const tableSort={};
 const STORE='cas-network-qa.snapshot.2';
 const LEGACY_STORE='cas-network-qa.snapshot.1';
@@ -213,10 +216,16 @@ try{
   }else db=makeState();
 }catch{db=makeState();saveProblem='Хранилище браузера недоступно или сохранение повреждено'}
 const state=(r=release,p=platform)=>db.releases[r].platforms[p];
-const bundle=()=>state().bundles.find(b=>b.id===state().selected)||state().bundles[0];
+const findBundle=id=>state().bundles.find(b=>b.id===id);
+const bundle=()=>findBundle(state().selected)||state().bundles[0];
 const closed=()=>db.releases[release].closed;
-const prep=(app,id)=>app.prep[id]??{take:false,config:false,manual:false};
+const prep=(app,id)=>app.prep[id]??{
+  take:['custom','empty','full-max'].includes(app.template),
+  config:app.template==='full-max'&&fullMaxPreset.has(id),
+  manual:false
+};
 const inRun=(app,id)=>prep(app,id).take;
+const canTest=(app,id,format)=>inRun(app,id)&&app.formats.includes(format);
 const built=(app,id)=>prep(app,id).manual||(app.optimal&&optimal(id)===true);
 const ready=(app,id)=>inRun(app,id)&&built(app,id)&&prep(app,id).config;
 const reasons=id=>{
@@ -245,11 +254,11 @@ function latestResult(rows){
   const outcomes=latestOutcomes(rows);
   return outcomes.find(e=>e.status==='Pass')||outcomes[0];
 }
-function coverageFor(platformState,key){
-  const statuses=platformState.bundles.flatMap(b=>latestOutcomes(history(b,key)));
+function coverageFor(platformState,key,bundles=platformState.bundles){
+  const statuses=bundles.flatMap(b=>latestOutcomes(history(b,key)));
   return {pass:statuses.some(e=>e.status==='Pass'),fail:statuses.some(e=>e.status==='Fail'),waive:platformState.waive[key]||''};
 }
-const coverage=(r,p,id,f)=>coverageFor(state(r,p),ck(id,f));
+const coverage=(r,p,id,f,bundles)=>coverageFor(state(r,p),ck(id,f),bundles);
 function plan(r=release,p=platform){
   const key=r+p;
   if(memo.has(key))return memo.get(key);
@@ -275,11 +284,11 @@ function plan(r=release,p=platform){
   }
   memo.set(key,out);return out;
 }
-function stats(n,r=release,p=platform){
+function stats(n,r=release,p=platform,bundles){
   let pass=0;
   let fail=false,open=false;
   for(const c of n.cases){
-    const result=coverage(r,p,n.id,c.f);
+    const result=coverage(r,p,n.id,c.f,bundles);
     if(result.pass)pass++;
     if(result.fail)fail=true;
     if(!result.pass&&!result.waive)open=true;
@@ -313,11 +322,14 @@ const carryLabel=n=>{
 const kindLabel=n=>n.kind==='new'?'Новый адаптер':n.kind==='carry'?carryLabel(n):'Обновление';
 const checked=x=>x?'checked':'', disabled=x=>x?'disabled':'';
 function toast(msg){const el=$('#toast');el.textContent=msg;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,3200)}
-function modal(title,html,wide=false){
-  const el=$('#dialog');$('#dialog-title').innerHTML=`<h2>${esc(title)}</h2>`;$('#dialog-body').innerHTML=html;el.className=wide?'wide':'';
+function modal(title,html,wide=false,back=false){
+  const el=$('#dialog');
+  const backButton=back?btn(icon('prev')+' Назад','back-network','small'):'';
+  $('#dialog-title').innerHTML=backButton+`<h2 id="dialog-heading">${esc(title)}</h2>`;
+  $('#dialog-body').innerHTML=html;el.className=wide?'wide':'';
   if(!el.open){el.showModal();el.scrollTop=0}
 }
-function closeModal(){++importEpoch;runDraft=null;$('#dialog').close();openNetwork=''}
+function closeModal(){++importEpoch;runDraft=null;$('#dialog').close();openNetwork=null}
 function safeUrl(raw){try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
 function networkLabel(id){
   const colors=[['#e7eefb','#345ca5'],['#f1e9ff','#6a48a3'],['#deefe8','#247157'],['#fff0d9','#906317'],['#e0eff3','#236779'],['#fae7eb','#a04058']];
@@ -480,27 +492,33 @@ function testsView(nodes){
   ];
   return `<section class="panel report-list">${panelHead('QA-отчёты',btn(icon('link')+' Привязать отчёт','import','primary',disabled(closed())))}
     <div class="bundle-tools">${appContext()}${bundleControls()}</div>
-    ${reports.map(s=>`<div class="report-item"><span>${href(s.url,s.name||'Google Sheets')} <small class="muted">· ${Object.keys(s.results).length} строк · ${esc(s.country||'Страна не задана')}</small></span></div>`).join('')||'<div class="report-item muted">Пока нет привязанных отчётов для этого бандла.</div>'}</section>
+    ${reports.map(s=>`<div class="report-item"><span>${href(s.url,s.name||'Google Sheets')} <small class="muted">· Результатов: ${Object.keys(s.results).length} · ${esc(s.country||'Страна не задана')}</small></span></div>`).join('')||'<div class="report-item muted">Пока нет привязанных отчётов для этого бандла.</div>'}</section>
     <section class="panel">${panelHead('Чек-лист бандла',btn(icon('copy')+' Скопировать','copy-checklist','small'))}
     ${toolbar([['all','Все результаты'],...statusList,['carry','Перенесено']])}
     ${tableList(columns,rows,({n,c,status})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${esc(availability(n.id))}</td><td>${chip(status,tones[status])}</td><td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}"`)}</td></tr>`,'проверок')}</section>`;
 }
-function networkDialog(id){
-  const n=plan()[id],m=releaseData().catalog[id], ch=releaseData().changes[id],s=stats(n),info=networkInfo(id);
-  openNetwork=id;
+function networkDialog(id,bundleId=''){
+  const n=plan()[id],m=releaseData().catalog[id],ch=releaseData().changes[id],info=networkInfo(id);
+  const selected=findBundle(bundleId);
+  const bundles=selected?[selected]:state().bundles;
+  const cases=selected?n.cases.filter(c=>canTest(selected,id,c.f)||history(selected,ck(id,c.f)).length):n.cases;
+  const s=stats({...n,cases},release,platform,bundles);
+  openNetwork={id,bundleId:selected?.id||''};
   const listed=ch?.listed.length>1?`<p class="note">В релизе указаны ${ch.listed.join(' и ')}. В каталоге тега — ${m.version}.</p>`:'';
   const item=(label,value)=>`<div><span class="sub">${label}</span><b>${esc(value)}</b></div>`;
-  const blocks=n.cases.map(c=>{
-    const k=ck(id,c.f),v=coverage(release,platform,id,c.f);
-    const evidence=state().bundles.map(app=>[app.id,latestResult(history(app,k))]).filter(x=>x[1]).map(([app,e])=>`<div class="fine">${esc(app)} · ${esc(e.status)}${e.actual?' · '+esc(e.actual):''}</div>`).join('');
+  const blocks=cases.map(c=>{
+    const k=ck(id,c.f),v=coverage(release,platform,id,c.f,bundles);
+    const evidence=bundles.map(app=>[app.id,latestResult(history(app,k))]).filter(x=>x[1]).map(([app,e])=>`<div class="fine">${esc(app)} · ${esc(e.status)}${e.actual?' · '+esc(e.actual):''}</div>`).join('');
     return `<tr><td>${c.f}${c.from?'<small class="sub">С '+c.from+'</small>':''}</td><td>${v.pass?chip('Подтверждено','ok'):v.waive?chip('Снят перенос','none'):chip('Открыто','warn')} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive?'<small class="sub">'+esc(v.waive)+'</small>':''}</td><td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}"`)}</td></tr>`;
   }).join('');
   const previousTag=tags[tags.indexOf(release)-1]||'4.8.3-beta1';
   const old=m.previous&&ch?.kind!=='new'?`<div class="fine">В ${previousTag} · ${esc(m.previous)}</div>`:'';
   modal(name(id),`<div class="inline">${badge(platform)} <b class="mono">${release}</b> ${chip(kindLabel(n),n.kind==='new'?'new':'info')}</div>
-  <div class="detail-grid">${item('Версия адаптера',m.version)}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',s.total):''}</div>${old}${listed}
+  <div class="detail-grid">${item('Версия адаптера',m.version)}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',n.cases.length):''}</div>${old}${listed}
   <p class="fine">Форматы адаптера${info?' ('+info.formats.length+')':''} · ${esc(info?.formats.join(', ')||'Нет данных')}</p>
-  <div class="divider"></div><div class="list-title"><h3>Проверки по всем бандлам</h3>${appSelect()}</div><div class="table-wrap"><table><thead><tr><th>Формат</th><th>Покрытие и бандлы</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div><div class="dialog-foot">${href(catUrl(release,platform),'Каталог версии')}</div>`,true);
+  <div class="divider"></div><div class="list-title"><h3>Проверки</h3><select class="bundle-select" data-network-bundle aria-label="Фильтр проверок по бандлу">${options([['','Все бандлы'],...state().bundles.map(b=>b.id)],openNetwork.bundleId)}</select></div>
+  ${blocks?`<div class="table-wrap"><table><thead><tr><th>Формат</th><th>Покрытие и бандлы</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div>`:`<p class="empty">${selected?'Нет проверок для выбранного бандла.':'Нет форматов в плане.'}</p>`}
+  <div class="dialog-foot">${href(catUrl(release,platform),'Каталог версии')}</div>`,true);
 }
 function bundleControls(){
   if(closed())return '';
@@ -509,19 +527,23 @@ function bundleControls(){
     <details class="bundle-details"><summary>Форматы приложения</summary><div class="actions">${formatList.map(f=>`<label class="field-check"><input type="checkbox" data-bundle-format="${f}" ${checked(b.formats.includes(f))}>${f}</label>`).join('')}</div></details>
     <details class="bundle-details"><summary>Добавить бандл</summary><form id="bundle-form" class="actions">
       <label class="field">Идентификатор приложения<input name="id" required pattern="[A-Za-z0-9_\\-]+(\\.[A-Za-z0-9_\\-]+)+" placeholder="com.example.app"></label>
-      <label class="field">Начальное состояние<select name="template">${options([['empty','Пустой конфиг'],['copy','Скопировать конфиг и выбор сетей из '+b.id]],'empty')}</select></label>
+      <label class="field">Начальное состояние<select name="template">${options([['empty','Пустой конфиг'],['full-max','Full MAX пресет']],'empty')}</select></label>
       <button class="btn primary small">Добавить</button><div class="feedback" id="form-error"></div></form></details>`;
 }
-function caseDialog(id,f){
-  const b=bundle(),k=ck(id,f),v=coverage(release,platform,id,f), hist=history(b,k),last=latestResult(hist), available=inRun(b,id)&&b.formats.includes(f);
+function caseDialog(id,f,bundleId){
+  const b=findBundle(bundleId)||bundle(),k=ck(id,f),v=coverage(release,platform,id,f);
+  const hist=history(b,k),last=latestResult(hist),available=canTest(b,id,f);
+  const attrs=`data-id="${id}" data-f="${f}" data-app="${esc(b.id)}"`;
+  const apps=state().bundles.filter(app=>app===b||canTest(app,id,f)||history(app,k).length);
+  const bundleLabel=openNetwork?`<label class="inline"><span>Бандл</span><select class="bundle-select" data-case-bundle ${attrs}>${options(apps.map(app=>app.id),b.id)}</select></label>`:`Бандл · ${esc(b.id)}`;
   const timeline=hist.map(e=>`<div class="log">${chip(e.status,tones[e.status])} ${new Date(e.when).toLocaleString('ru-RU')} · ${esc(e.actual||'Страна не указана')}<div>${esc(e.comment||'')} ${e.url?href(e.url,'Отчёт'):''} ${safeUrl(e.logs)?href(safeUrl(e.logs),'Логи'):esc(e.logs||'')}</div></div>`).join('');
-  modal(name(id)+' · '+f,`<div class="inline">${badge(platform)} <span class="mono">${release}</span></div><div class="fine">Бандл · ${esc(b.id)} · адаптер ${releaseData().catalog[id].version}</div><div class="fine">Доступность по странам · ${esc(availability(id))}</div>
+  modal(name(id)+' · '+f,`<div class="inline">${badge(platform)} <span class="mono">${release}</span></div><div class="case-context fine">${bundleLabel}<span>Адаптер ${releaseData().catalog[id].version}</span></div><div class="fine">Доступность по странам · ${esc(availability(id))}</div>
   <h3>Результат проверки</h3>${available?'':`<div class="note warn">${b.formats.includes(f)?'Сеть не взята в тест на этом бандле.':'В бандле недоступен этот формат.'}</div>`}
-  <form id="case-form" data-id="${id}" data-f="${f}"><fieldset style="border:0;padding:0" ${disabled(closed()||!available)}><div class="split"><label class="field">Статус<select name="status">${options(statusList,last?.status||'Не проверяли')}</select></label><label class="field">Фактическая страна (необязательно)<input name="actual" placeholder="US" maxlength="2" value="${esc(last?.actual||'')}"></label></div>
+  <form id="case-form" ${attrs}><fieldset style="border:0;padding:0" ${disabled(closed()||!available)}><div class="split"><label class="field">Статус<select name="status">${options(statusList,last?.status||'Не проверяли')}</select></label><label class="field">Фактическая страна (необязательно)<input name="actual" placeholder="US" maxlength="2" value="${esc(last?.actual||'')}"></label></div>
   <label class="field">Комментарий<input name="comment" placeholder="Что показала проверка"></label><label class="field">Ссылка на логи<input name="logs" type="url" placeholder="https://…"></label><div class="feedback" id="form-error"></div><div class="dialog-foot"><button class="btn primary">Записать результат</button></div></fieldset></form>
   <h3>История бандла</h3>${timeline||'<div class="fine">Прогонов пока нет.</div>'}
   <div class="divider"></div><h3>Перенос в следующий релиз</h3>
-  ${v.pass?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" data-id="${id}" data-f="${f}"><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> Не переносить эту проверку версии ${releaseData().catalog[id].version}</label><label class="field">Причина решения<input name="reason" value="${esc(v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`);
+  ${v.pass?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" ${attrs}><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> Не переносить эту проверку версии ${releaseData().catalog[id].version}</label><label class="field">Причина решения<input name="reason" value="${esc(v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`,false,!!openNetwork);
 }
 function compareDialog(){
   const cols=platforms.map((p,i)=>{
@@ -561,14 +583,18 @@ function parseNetworks(data){
   if(!Object.keys(catalog).length)throw Error('Справочник сетей пуст');
   return catalog;
 }
-function loadNetworks(){
-  const url=new URL(networksDoc+'/gviz/tq');
-  url.search=new URLSearchParams({gid:'481456151',range:'A1:I1001',headers:'1',tqx:'out:json;responseHandler:casQaNetworks'});
+async function loadNetworks(){
+  return parseNetworks(await loadSheetData(networksDoc,'481456151','A1:I1001'));
+}
+function loadSheetData(doc,gid,range=''){
+  const url=new URL(doc+'/gviz/tq');
+  url.search=new URLSearchParams({gid,headers:'1',tqx:'out:json;responseHandler:casQaNetworks'});
+  if(range)url.searchParams.set('range',range);
   // The local file has an opaque origin. Run the Google response callback in a frame without access to this page.
   return new Promise((resolve,reject)=>{
     const frame=document.createElement('iframe');
     frame.hidden=true;
-    frame.title='Справочник сетей';
+    frame.title='Чтение Google Sheets';
     frame.setAttribute('sandbox','allow-scripts');
     frame.srcdoc=`<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://docs.google.com">
@@ -582,9 +608,11 @@ function loadNetworks(){
     function receive(event){
       if(event.source!==frame.contentWindow||!event.data||!Object.hasOwn(event.data,'catalog'))return;
       cleanUp();
-      try{resolve(parseNetworks(event.data.catalog))}catch(error){reject(error)}
+      const data=event.data.catalog;
+      if(data?.table&&['ok','warning'].includes(data.status))resolve(data);
+      else reject(Error('Вкладка недоступна для чтения по ссылке.'));
     }
-    const timer=setTimeout(()=>{cleanUp();reject(Error('Справочник сетей недоступен'))},10000);
+    const timer=setTimeout(()=>{cleanUp();reject(Error('Вкладка недоступна для чтения по ссылке.'))},10000);
     window.addEventListener('message',receive);
     document.body.append(frame);
   });
@@ -641,7 +669,8 @@ function sheetRef(value){
     if(u.protocol!=='https:'||u.hostname!=='docs.google.com'||!m)return null;
     const gid=new URLSearchParams(u.hash.slice(1)).get('gid')||u.searchParams.get('gid');
     if(!gid||!/^\d+$/.test(gid))return null;
-    return {key:m[1]+'@'+gid,url:sheetBase+m[1]+'/edit#gid='+gid,csv:sheetBase+m[1]+'/export?format=csv&gid='+gid};
+    const doc=sheetBase+m[1];
+    return {key:m[1]+'@'+gid,url:doc+'/edit#gid='+gid,doc,gid};
   }catch{return null}
 }
 function parseRows(raw){
@@ -668,7 +697,7 @@ function importDialog(){
   <label class="field">Ссылка на вкладку Google Sheets<input id="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
   <div class="split"><label class="field">Название прогона<input id="report-name" placeholder="Например, повторный прогон"></label><label class="field">Фактическая страна прогона (необязательно)<input id="report-country" placeholder="US" maxlength="2"></label></div>
   <label class="field">Строки отчёта (для закрытой таблицы)<textarea id="report-data" placeholder="Скопируйте ячейки с заголовками Network, Adv Type, Status, Logs, Comment Mediations"></textarea></label>
-  <p class="fine">По ссылке читается доступная без входа вкладка. Для закрытой таблицы вставьте ячейки. Повторный импорт той же вкладки обновит этот прогон для выбранного бандла.</p>
+  <p class="fine">По ссылке читается доступная без входа вкладка. Для закрытой таблицы вставьте ячейки. Импорт обновит итоги для форматов из отчёта. Ручные записи останутся в истории.</p>
   <div class="actions" style="margin-top:12px">${btn('Подставить пример','sample','small')}${btn('Только сохранить ссылку','link-only','small')}${btn('Проверить строки','preview','primary')}</div><div role="status" class="feedback" id="import-msg"></div><div id="preview"></div>`,true);
 }
 function importParams(){
@@ -678,7 +707,7 @@ function importParams(){
   return {ref,actual,title:$('#report-name').value.trim()};
 }
 function analyzeRows(raw,params,overrides={}){
-  const rows=parseRows(raw),heads=(rows.shift()||[]).map(normalize);
+  const rows=Array.isArray(raw)?raw.slice():parseRows(raw),heads=(rows.shift()||[]).map(normalize);
   function col(...names){return heads.findIndex(x=>names.includes(x))}
   const n=col('network','сеть'),f=col('advtype','adtype','format','формат'),s=col('status','статус'),g=col('country','geo','страна'),l=col('logs','логи'),c=col('commentmediations','comment','комментарий');
   const pl=col('platform','платформа'),sdk=col('cassdk','версияcas'),appId=col('bundle','бандл'),adapter=col('adapter','версияадаптера');
@@ -721,10 +750,8 @@ async function previewReport(){
     const params=importParams();let raw=$('#report-data').value.trim();
     if(!raw){
       $('#import-msg').textContent='Читаем вкладку…';
-      const response=await fetch(params.ref.csv,{credentials:'omit',signal:AbortSignal.timeout(12000)});
-      if(!response.ok)throw Error('Вкладка недоступна для чтения по ссылке.');
-      raw=await response.text();
-      if(/^\s*<!doctype html|^\s*<html/i.test(raw))throw Error('Для чтения вкладки нужен вход.');
+      const {table}=await loadSheetData(params.ref.doc,params.ref.gid);
+      raw=[table.cols.map(col=>col.label),...table.rows.map(row=>row.c.map(cell=>cell?.f??cell?.v??''))];
     }
     if(epoch!==importEpoch)return;
     const entries=analyzeRows(raw,params);
@@ -739,14 +766,7 @@ function finishReport(linkOnly){
     const results=linkOnly?previous?.results||{}:{};
     if(!linkOnly){
       for(const e of runDraft.entries.filter(e=>!e.error)){
-        (results[e.key]??=[]).push({status:e.status,actual:e.actual,logs:e.logs,comment:e.comment});
-      }
-      for(const [key,attempts] of Object.entries(results)){
-        const prior=previous?.results?.[key];
-        const unchanged=prior?.length===attempts.length&&attempts.every((value,i)=>
-          !prior[i].legacyRegion&&Object.keys(value).every(field=>value[field]===prior[i][field])
-        );
-        results[key]=unchanged?prior:attempts.map(value=>({...value,when}));
+        (results[e.key]??=[]).push({status:e.status,actual:e.actual,logs:e.logs,comment:e.comment,when});
       }
     }
     b.reports[ref.key]={url:ref.url,name:title||previous?.name||'QA-отчёт',country:actual||previous?.country||'',when,results};
@@ -795,7 +815,29 @@ document.addEventListener('click',async event=>{
       break;
     }
     case 'network':networkDialog(id);break;
-    case 'case':caseDialog(id,f);break;
+    case 'case':{
+      if(!openNetwork){caseDialog(id,f);break}
+      const apps=state().bundles;
+      const key=ck(id,f);
+      const app=findBundle(openNetwork.bundleId)
+        ||apps.find(b=>history(b,key).length)
+        ||(canTest(bundle(),id,f)?bundle():apps.find(b=>canTest(b,id,f)));
+      openNetwork.format=f;
+      openNetwork.scroll=$('#dialog').scrollTop;
+      caseDialog(id,f,app?.id);
+      $('#dialog').scrollTop=0;
+      $('[data-action="back-network"]').focus({preventScroll:true});
+      break;
+    }
+    case 'back-network':{
+      if(!openNetwork)break;
+      const {id,bundleId,format,scroll}=openNetwork;
+      networkDialog(id,bundleId);
+      $('#dialog').scrollTop=scroll;
+      const previous=$('#dialog [data-action="case"][data-f="'+format+'"]')||$('[data-network-bundle]');
+      previous.focus({preventScroll:true});
+      break;
+    }
     case 'lock':{
       const row=db.releases[release];
       if(!row.closed){row.frozen=Object.fromEntries(platforms.map(p=>[p,JSON.parse(JSON.stringify(plan(release,p)))]));row.closed=true}
@@ -822,7 +864,15 @@ document.addEventListener('change',e=>{
   if(el.id==='release'){release=el.value;resetList();render()}
   if(el.matches('[data-bundle]')){
     state().selected=el.value;save();render();
-    if($('#dialog').open&&openNetwork)networkDialog(openNetwork);
+  }
+  if(el.matches('[data-network-bundle]')&&openNetwork){
+    networkDialog(openNetwork.id,el.value);
+    $('[data-network-bundle]').focus({preventScroll:true});
+  }
+  if(el.matches('[data-case-bundle]')){
+    const {id,f}=el.dataset;
+    caseDialog(id,f,el.value);
+    $('[data-case-bundle]').focus({preventScroll:true});
   }
   if(el.id==='filter'){filter=el.value;renderContent();$('#filter').focus()}
   if(el.matches('[data-prep]')&&!closed()){
@@ -860,32 +910,34 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();if(closed())return;
-  const form=e.target,data=new FormData(form),b=bundle(),{id,f}=form.dataset;
+  const form=e.target,data=new FormData(form),{id,f,app:appId}=form.dataset;
   const text=k=>String(data.get(k)||'').trim();
   switch(form.getAttribute('id')){
     case 'bundle-form':{
       const newId=text('id');
       if(state().bundles.some(app=>app.id===newId)){formError('Этот бандл уже есть на выбранной платформе.');return}
-      const app=makeBundle(newId,b.formats.slice(),b.optimal,'custom');
-      if(text('template')==='copy')app.prep=Object.fromEntries(Object.entries(b.prep).map(([id,s])=>[id,{take:s.take,config:s.config,manual:false}]));
+      const template=text('template')==='full-max'?'full-max':'empty';
+      const app=makeBundle(newId,formatList.slice(),bundle().optimal,template);
       state().bundles.push(app);state().selected=newId;
-      save();render();$('[data-bundle]').focus();toast('Бандл добавлен');break;
+      resetList();save();render();$('[data-bundle]').focus();toast('Бандл добавлен');break;
     }
     case 'case-form':{
+      const b=findBundle(appId);
+      if(!b||!canTest(b,id,f))return;
       const actual=text('actual').toUpperCase(),status=text('status'),logs=text('logs');
       if(actual&&!/^[A-Z]{2}$/.test(actual)){formError('Нужен двухбуквенный код страны.');return}
       if(logs&&!safeUrl(logs)){formError('Укажите ссылку HTTP или HTTPS.');return}
-      (b.manual[ck(id,f)]??=[]).push({when:new Date().toISOString(),status,actual,comment:text('comment'),logs});save();render();caseDialog(id,f);toast('Результат записан');break;
+      (b.manual[ck(id,f)]??=[]).push({when:new Date().toISOString(),status,actual,comment:text('comment'),logs});save();render();caseDialog(id,f,appId);toast('Результат записан');break;
     }
     case 'waive-form':{
       const reason=text('reason');
       if(data.has('skip')&&!reason){const input=form.elements.reason;input.setCustomValidity('Укажите причину решения');input.reportValidity();input.setCustomValidity('');return}
       if(data.has('skip'))state().waive[ck(id,f)]=reason;else delete state().waive[ck(id,f)];
-      save();render();caseDialog(id,f);toast('Решение о переносе сохранено');break;
+      save();render();caseDialog(id,f,appId);toast('Решение о переносе сохранено');break;
     }
   }
 });
-$('#dialog').addEventListener('cancel',()=>{openNetwork='';runDraft=null;++importEpoch});
+$('#dialog').addEventListener('cancel',()=>{openNetwork=null;runDraft=null;++importEpoch});
 window.addEventListener('storage',e=>{if(e.key===STORE&&e.newValue){try{const next=JSON.parse(e.newValue);if(next.schema!==2)return;db=next;memo.clear();if($('#dialog').open)closeModal();render();toast('Данные обновлены в другой вкладке')}catch{}}});
 window.addEventListener('hashchange',()=>{const h=new URLSearchParams(location.hash.slice(1));if(tags.includes(h.get('release')))release=h.get('release');if(platforms.includes(h.get('platform')))platform=h.get('platform');if($('#dialog').open)closeModal();resetList();render()});
 $('#mark').innerHTML=icon('layers');
