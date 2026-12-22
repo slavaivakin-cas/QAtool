@@ -25,6 +25,7 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 .bundle-report-fields .field textarea{min-height:58px}
 .report-info{min-width:0;overflow-wrap:anywhere}
 .report-comment{white-space:pre-wrap;margin-top:4px}
+.report-row-comment{min-width:170px;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:640px){.bundle-report-fields{grid-template-columns:1fr}.report-item{align-items:flex-start}}
 .prep-panel table{min-width:680px}.prep-panel td:first-child{width:28%}.prep-panel td:nth-child(2){width:15%}
 .table-count{padding:12px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
@@ -317,6 +318,7 @@ function changeLocation(){
 const icons={layers:'<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 5 9 5 9-5"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',prep:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="currentColor"/><circle cx="15" cy="17" r="2.5" fill="currentColor"/>',test:'<path d="M7 4h10v17H4V4h3Zm2-1h6v3H9zM7 13l2 2 4-5"/>',search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/>',next:'<path d="m9 5 7 7-7 7"/>',prev:'<path d="m15 5-7 7 7 7"/>',android:'<path d="m7 6-2-3m12 3 2-3"/><path d="M2 16a10 10 0 0 1 20 0v2H2z" fill="currentColor" stroke="none"/><circle cx="7" cy="13" r="1" fill="white" stroke="none"/><circle cx="17" cy="13" r="1" fill="white" stroke="none"/>',copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H3V3h13v2"/>',link:'<path d="m10 13 4-4m-6 6-1 1a3.5 3.5 0 0 1-5-5l5-5a3.5 3.5 0 0 1 5 0m0 12a3.5 3.5 0 0 0 5 0l5-5a3.5 3.5 0 0 0-5-5l-1 1"/>',box:'<path d="m12 3 8 4-8 4-8-4zM4 7v10l8 4 8-4V7m-8 4v10"/>',trash:'<path d="M4 7h16m-11 0V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>'};
 const icon=id=>`<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[id]||''}</svg>`;
 const chip=(label,tone)=>`<span class="chip ${tone}">${esc(label)}</span>`;
+const commentCell=comment=>`<td class="report-row-comment">${comment?esc(comment):'<span class="muted">—</span>'}</td>`;
 const badge=p=>`<span class="scope ${p.toLowerCase()}">● ${p}</span>`;
 const btn=(label,action,cls='',attrs='')=>`<button type="button" class="btn ${cls}" data-action="${action}" ${attrs}>${label}</button>`;
 const href=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`;
@@ -504,7 +506,7 @@ function testsView(nodes){
       if(!b.formats.includes(c.f))continue;
       const last=latestResult(history(b,ck(n.id,c.f))),status=last?.status||statusList[0];
       if(filter!=='all'&&filter!==status&&!(filter==='carry'&&c.from))continue;
-      rows.push({n,c,status});
+      rows.push({n,c,status,comment:last?.comment||''});
     }
   }
   const reports=Object.entries(b.reports);
@@ -513,6 +515,7 @@ function testsView(nodes){
     ['format','Формат',({c})=>c.f],
     ['country','Доступность по странам',({n})=>availability(n.id)],
     ['status','Результат',({status})=>status],
+    ['comment','Комментарий',({comment})=>comment],
     ['ready','Подготовка',({n})=>Number(ready(b,n.id))],
     ['','']
   ];
@@ -526,11 +529,14 @@ function testsView(nodes){
         <small class="muted">· Результатов: ${Object.keys(report.results).length} · ${esc(report.country||'Страна не задана')}</small>
         ${report.comment?`<p class="report-comment"><strong>Комментарий:</strong> ${esc(report.comment)}</p>`:''}
       </div>
-      ${!closed()?btn('Редактировать отчёт','edit-report','small',`data-key="${esc(key)}"`):''}
+      <div class="actions">
+        ${Object.keys(report.results).length?btn('Строки отчёта','report-rows','small',`data-key="${esc(key)}"`):''}
+        ${!closed()?btn('Редактировать отчёт','edit-report','small',`data-key="${esc(key)}"`):''}
+      </div>
     </div>`).join('')||'<div class="report-item muted">Пока нет привязанных отчётов для этого бандла.</div>'}</section>
     <section class="panel">${panelHead('Чек-лист бандла',`<div class="actions">${exportResult}${copy}</div>`)}
     ${toolbar([['all','Все результаты'],...statusList,['carry','Перенесено']])}
-    ${tableList(columns,rows,({n,c,status})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${esc(availability(n.id))}</td><td>${chip(status,tones[status])}</td><td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}"`)}</td></tr>`,'проверок')}</section>`;
+    ${tableList(columns,rows,({n,c,status,comment})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${esc(availability(n.id))}</td><td>${chip(status,tones[status])}</td>${commentCell(comment)}<td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}"`)}</td></tr>`,'проверок')}</section>`;
 }
 function networkDialog(id,bundleId=''){
   const n=plan()[id],m=releaseData().catalog[id],ch=releaseData().changes[id],info=networkInfo(id);
@@ -759,6 +765,24 @@ function importDialog(key=''){
   <p class="fine">По ссылке читается доступная без входа вкладка. Для закрытой таблицы вставьте ячейки. Импорт обновит итоги для форматов из отчёта. Ручные записи останутся в истории.</p>
   <div class="actions" style="margin-top:12px">${report?'':btn('Подставить пример','sample','small')}${btn(report?'Сохранить изменения':'Только сохранить ссылку','link-only','small')}${btn('Проверить строки','preview','primary')}</div><div role="status" class="feedback" id="import-msg"></div><div id="preview"></div>`,true);
 }
+function reportRowsDialog(key){
+  const app=bundle(),report=app?.reports[key];
+  if(!report)return;
+  const results=Object.entries(report.results).flatMap(([caseKey,attempts])=>{
+    const [id,format]=caseKey.split('|');
+    return attempts.map(attempt=>({id,format,attempt}));
+  });
+  const rowNumber=result=>result.attempt.line??Number.MAX_SAFE_INTEGER;
+  results.sort((a,b)=>rowNumber(a)-rowNumber(b));
+  const rows=results.map(({id,format,attempt})=>{
+    const logUrl=safeUrl(attempt.logs);
+    return `<tr><td>${esc(name(id))}</td><td>${esc(format)}</td><td>${chip(attempt.status,tones[attempt.status])}</td><td>${esc(attempt.actual||'—')}</td><td>${logUrl?href(logUrl,'Логи'):esc(attempt.logs||'—')}</td>${commentCell(attempt.comment)}</tr>`;
+  }).join('');
+  modal('Строки отчёта',`<div class="inline">${badge(platform)} <span class="mono">${release} · ${esc(app.id)}</span> ${href(report.url,report.name||'Google Sheets')}</div>
+    <div class="divider"></div><div class="table-wrap"><table>
+    <thead><tr><th>Сеть</th><th>Формат</th><th>Результат</th><th>Страна</th><th>Логи</th><th>Комментарий</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`,true);
+}
 function importParams(){
   const ref=sheetRef($('#report-url').value.trim()),actual=$('#report-country').value.trim().toUpperCase();
   if(!ref)throw Error('Нужна ссылка на вкладку Google Sheets с числовым gid.');
@@ -800,7 +824,7 @@ function displayPreview(){
   const removed=Object.keys(existing?.results||{}).filter(key=>!nextKeys.has(key)).length;
   $('#preview').innerHTML=`<div class="divider"></div><h3>Предпросмотр</h3><p>К импорту ${accepted.length} строк для ${nextKeys.size} проверок · Пропущено ${entries.length-accepted.length}</p>${existing?`<p class="note ${removed?'warn':''}">Обновление привязанного прогона. Проверок в прежнем импорте, которые будут удалены: ${removed}.</p>`:''}
   ${unknown.map(raw=>`<label class="field">Сопоставить «${esc(raw)}»<select data-map="${esc(raw)}">${options([['','Пропустить'],...known],'')}</select></label>`).join('')}
-  <div class="table-wrap" style="max-height:260px"><table><thead><tr><th>Строка</th><th>Сеть</th><th>Формат</th><th>Страна</th><th>Результат</th></tr></thead><tbody>${entries.map(e=>`<tr><td>${e.i}</td><td>${esc(e.id?name(e.id):e.rawName)}</td><td>${esc(e.rawFormat)}</td><td>${esc(e.actual||'—')}</td><td>${e.error?chip(e.error,'warn'):chip(e.status,tones[e.status])}</td></tr>`).join('')}</tbody></table></div>
+  <div class="table-wrap" style="max-height:260px"><table><thead><tr><th>Строка</th><th>Сеть</th><th>Формат</th><th>Страна</th><th>Результат</th><th>Комментарий</th></tr></thead><tbody>${entries.map(e=>`<tr><td>${e.i}</td><td>${esc(e.id?name(e.id):e.rawName)}</td><td>${esc(e.rawFormat)}</td><td>${esc(e.actual||'—')}</td><td>${e.error?chip(e.error,'warn'):chip(e.status,tones[e.status])}</td>${commentCell(e.comment)}</tr>`).join('')}</tbody></table></div>
   <div class="dialog-foot">${btn('Импортировать · '+accepted.length,'apply-import','primary',disabled(!accepted.length))}</div>`;
 }
 async function previewReport(){
@@ -828,7 +852,7 @@ function finishReport(linkOnly){
     const results=linkOnly?previous?.results||{}:{};
     if(!linkOnly){
       for(const e of runDraft.entries.filter(e=>!e.error)){
-        (results[e.key]??=[]).push({status:e.status,actual:e.actual,logs:e.logs,comment:e.comment,when});
+        (results[e.key]??=[]).push({status:e.status,actual:e.actual,logs:e.logs,comment:e.comment,line:e.i,when});
       }
     }
     b.reports[ref.key]={url:ref.url,name:title||previous?.name||'QA-отчёт',country:actual||previous?.country||'',comment,when,results};
@@ -949,6 +973,7 @@ document.addEventListener('click',async event=>{
     case 'export-results':await exportResults(target);break;
     case 'import':if(!closed())importDialog();break;
     case 'edit-report':if(!closed())importDialog(target.dataset.key);break;
+    case 'report-rows':reportRowsDialog(target.dataset.key);break;
     case 'sample':
       ++importEpoch;runDraft=null;$('#preview').innerHTML='';$('#report-url').value=exampleUrl;$('#report-data').value=DATA.example.map(row=>row.map(v=>v??'').join('\t')).join('\n');$('#report-name').value='Пример QA-анализа';$('#report-country').value='';$('#import-msg').textContent='В примере фактическая страна не указана.';break;
     case 'preview':await previewReport();break;
