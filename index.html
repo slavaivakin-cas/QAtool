@@ -26,6 +26,7 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 .report-info{min-width:0;overflow-wrap:anywhere}
 .report-comment{white-space:pre-wrap;margin-top:4px}
 .report-row-comment{min-width:170px;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bundle-id-text{min-width:0;overflow-wrap:anywhere}
 @media(max-width:640px){.bundle-report-fields{grid-template-columns:1fr}.report-item{align-items:flex-start}}
 .prep-panel table{min-width:680px}.prep-panel td:first-child{width:28%}.prep-panel td:nth-child(2){width:15%}
 .table-count{padding:12px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
@@ -79,6 +80,7 @@ const DATA=JSON.parse(document.getElementById('snapshot').textContent);
 const tags=Object.keys(DATA.releases), [oldTag,newTag]=tags, platforms=['Android','iOS'];
 const formatList=['Banner','Interstitial','Rewarded','AppOpen','Native'];
 const fullMaxPreset=new Set(['inmobi','pangle','vungle','cas-exchange','ysonetwork','google','ironsource','unity','chartboost','fyber','ogury']);
+const bundleIdPatterns={Android:String.raw`[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)+`,iOS:'[0-9]+'};
 const statusList=['Не проверяли','Pass','Fail','Inconclusive','Need setup'];
 const tones={'Не проверяли':'none',Pass:'ok',Fail:'fail',Inconclusive:'warn','Need setup':'info'};
 const rankText={high:'Высокий',medium:'Средний',low:'Низкий',none:'Нет данных'};
@@ -121,8 +123,8 @@ for(const key of Object.keys(sources)){
 const networkInfo=id=>external.sheet.rows[id];
 const optimal=id=>external.optimal.rows[id];
 const rank=id=>({'1':'high','2':'medium','3':'low'}[networkInfo(id)?.tier]||'none');
-function makeBundle(id,formats,optimal,template){
-  return {id,formats,optimal,template,prep:{},manual:{},reports:{}};
+function makeBundle(id,formats,optimal,template,name=''){
+  return {id,name,formats,optimal,template,prep:{},manual:{},reports:{}};
 }
 function makeState(){
   const result={schema:2,releases:{}};
@@ -229,6 +231,8 @@ try{
 const state=(r=release,p=platform)=>db.releases[r].platforms[p];
 const findBundle=id=>state().bundles.find(b=>b.id===id);
 const bundle=()=>findBundle(state().selected)||state().bundles[0];
+const bundleDisplayName=app=>app.name?app.name+' · '+app.id:app.id;
+const bundleOptions=(apps=state().bundles)=>apps.map(app=>[app.id,bundleDisplayName(app)]);
 const closed=()=>db.releases[release].closed;
 const prep=(app,id)=>app.prep[id]??{
   take:['custom','empty','full-max'].includes(app.template),
@@ -366,7 +370,7 @@ function render(){
 }
 function appSelect(){
   const selected=bundle();
-  return selected?`<select class="bundle-select" data-bundle aria-label="Бандл приложения">${options(state().bundles.map(x=>x.id),selected.id)}</select>`:'<span class="muted">Нет бандлов</span>';
+  return selected?`<select class="bundle-select" data-bundle aria-label="Бандл приложения">${options(bundleOptions(),selected.id)}</select>`:'<span class="muted">Нет бандлов</span>';
 }
 function appContext(){
   return `<div class="inline"><b>Бандл</b> ${appSelect()}</div>`;
@@ -549,7 +553,7 @@ function networkDialog(id,bundleId=''){
   const item=(label,value)=>`<div><span class="sub">${label}</span><b>${esc(value)}</b></div>`;
   const blocks=cases.map(c=>{
     const k=ck(id,c.f),v=coverage(release,platform,id,c.f,bundles);
-    const evidence=bundles.map(app=>[app.id,latestResult(history(app,k))]).filter(x=>x[1]).map(([app,e])=>`<div class="fine">${esc(app)} · ${esc(e.status)}${e.actual?' · '+esc(e.actual):''}</div>`).join('');
+    const evidence=bundles.map(app=>[app,latestResult(history(app,k))]).filter(x=>x[1]).map(([app,e])=>`<div class="fine bundle-id-text">${esc(bundleDisplayName(app))} · ${esc(e.status)}${e.actual?' · '+esc(e.actual):''}</div>`).join('');
     return `<tr><td>${c.f}${c.from?'<small class="sub">С '+c.from+'</small>':''}</td><td>${v.pass?chip('Подтверждено','ok'):v.waive?chip('Снят перенос','none'):chip('Открыто','warn')} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive?'<small class="sub">'+esc(v.waive)+'</small>':''}</td><td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}" ${disabled(!bundles.length)}`)}</td></tr>`;
   }).join('');
   const previousTag=tags[tags.indexOf(release)-1]||'4.8.3-beta1';
@@ -557,18 +561,22 @@ function networkDialog(id,bundleId=''){
   modal(name(id),`<div class="inline">${badge(platform)} <b class="mono">${release}</b> ${chip(kindLabel(n),n.kind==='new'?'new':'info')}</div>
   <div class="detail-grid">${item('Версия адаптера',m.version)}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',n.cases.length):''}</div>${old}${listed}
   <p class="fine">Форматы адаптера${info?' ('+info.formats.length+')':''} · ${esc(info?.formats.join(', ')||'Нет данных')}</p>
-  <div class="divider"></div><div class="list-title"><h3>Проверки</h3><select class="bundle-select" data-network-bundle aria-label="Фильтр проверок по бандлу" ${disabled(!bundles.length)}>${options([['','Все бандлы'],...state().bundles.map(b=>b.id)],openNetwork.bundleId)}</select></div>
+  <div class="divider"></div><div class="list-title"><h3>Проверки</h3><select class="bundle-select" data-network-bundle aria-label="Фильтр проверок по бандлу" ${disabled(!bundles.length)}>${options([['','Все бандлы'],...bundleOptions()],openNetwork.bundleId)}</select></div>
   ${blocks?`<div class="table-wrap"><table><thead><tr><th>Формат</th><th>Покрытие и бандлы</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div>`:`<p class="empty">${selected?'Нет проверок для выбранного бандла.':'Нет форматов в плане.'}</p>`}
   <div class="dialog-foot">${href(catUrl(release,platform),'Каталог версии')}</div>`,true);
 }
 function bundleControls(){
   if(closed())return '';
   const b=bundle();
+  const ios=platform==='iOS';
+  const example=ios?'1608019937':'com.example.app';
+  const hint=ios?'Используйте только цифры.':'Например, com.example.app';
   const settings=b?`<label class="field-check"><input type="checkbox" data-bundle-optimal ${checked(b.optimal)}> Сборка с Optimal Setup</label>
     <details class="bundle-details"><summary>Форматы приложения</summary><div class="actions">${formatList.map(f=>`<label class="field-check"><input type="checkbox" data-bundle-format="${f}" ${checked(b.formats.includes(f))}>${f}</label>`).join('')}</div></details>`:'';
   return `${settings}<details class="bundle-details"><summary>Добавить бандл</summary><form id="bundle-form" class="actions">
-      <label class="field">Идентификатор приложения<input name="id" required pattern="[A-Za-z0-9_\\-]+(\\.[A-Za-z0-9_\\-]+)+" placeholder="com.example.app"></label>
-      <label class="field">Начальное состояние<select name="template">${options([['empty','Пустой конфиг'],['full-max','Full MAX пресет']],'empty')}</select></label>
+      <label class="field">Идентификатор приложения<input name="id" type="text" required pattern="${esc(bundleIdPatterns[platform])}" ${ios?'inputmode="numeric"':''} placeholder="${example}" title="${hint}"></label>
+      <label class="field">Название (необязательно)<input name="name" placeholder="Название приложения"></label>
+      <label class="field">Пресет до теста<select name="template">${options([['empty','Пустой конфиг'],['full-max','Full MAX пресет']],'empty')}</select></label>
       <div class="bundle-report-fields">
         <label class="field">Ссылка на отчёт (необязательно)<input name="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
         <label class="field">Комментарий к отчёту<textarea name="report-comment" rows="2"></textarea></label>
@@ -578,7 +586,7 @@ function bundleControls(){
 function confirmBundleRemoval(){
   const app=bundle();
   if(!app||closed())return;
-  modal('Точно хотите удалить бандл?',`<p class="mono">${esc(app.id)} · ${platform} · ${release}</p>
+  modal('Точно хотите удалить бандл?',`<p class="mono bundle-id-text">${esc(bundleDisplayName(app))} · ${platform} · ${release}</p>
     <p style="margin-top:8px">Информация о проведенных тестах тоже будет удалена.</p>
     <div class="dialog-foot">${btn('Отмена','close','','autofocus')}${btn('Удалить бандл','confirm-delete-bundle','danger',`data-id="${esc(app.id)}"`)}</div>`);
 }
@@ -597,7 +605,7 @@ function caseDialog(id,f,bundleId){
   const hist=history(b,k),last=latestResult(hist),available=canTest(b,id,f);
   const attrs=`data-id="${id}" data-f="${f}" data-app="${esc(b.id)}"`;
   const apps=state().bundles.filter(app=>app===b||canTest(app,id,f)||history(app,k).length);
-  const bundleLabel=openNetwork?`<label class="inline"><span>Бандл</span><select class="bundle-select" data-case-bundle ${attrs}>${options(apps.map(app=>app.id),b.id)}</select></label>`:`Бандл · ${esc(b.id)}`;
+  const bundleLabel=openNetwork?`<label class="inline"><span>Бандл</span><select class="bundle-select" data-case-bundle ${attrs}>${options(bundleOptions(apps),b.id)}</select></label>`:`<span class="bundle-id-text">Бандл · ${esc(bundleDisplayName(b))}</span>`;
   const timeline=hist.map(e=>`<div class="log">${chip(e.status,tones[e.status])} ${new Date(e.when).toLocaleString('ru-RU')} · ${esc(e.actual||'Страна не указана')}<div>${esc(e.comment||'')} ${e.url?href(e.url,'Отчёт'):''} ${safeUrl(e.logs)?href(safeUrl(e.logs),'Логи'):esc(e.logs||'')}</div></div>`).join('');
   modal(name(id)+' · '+f,`<div class="inline">${badge(platform)} <span class="mono">${release}</span></div><div class="case-context fine">${bundleLabel}<span>Адаптер ${releaseData().catalog[id].version}</span></div><div class="fine">Доступность по странам · ${esc(availability(id))}</div>
   <h3>Результат проверки</h3>${available?'':`<div class="note warn">${b.formats.includes(f)?'Сеть не взята в тест на этом бандле.':'В бандле недоступен этот формат.'}</div>`}
@@ -757,7 +765,7 @@ function importDialog(key=''){
   const report=bundle()?.reports[key];
   if(key&&!report)return;
   runDraft=null;
-  modal(report?'Редактировать QA-отчёт':'Привязать QA-отчёт',`<div class="inline">${badge(platform)} <span class="mono">${release} · ${esc(bundle().id)}</span></div>
+  modal(report?'Редактировать QA-отчёт':'Привязать QA-отчёт',`<div class="inline">${badge(platform)} <span class="mono bundle-id-text">${release} · ${esc(bundleDisplayName(bundle()))}</span></div>
   <label class="field">Ссылка на вкладку Google Sheets<input id="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…" value="${esc(report?.url)}" ${report?'readonly':''}></label>
   <div class="split"><label class="field">Название прогона<input id="report-name" placeholder="Например, повторный прогон" value="${esc(report?.name)}"></label><label class="field">Фактическая страна прогона (необязательно)<input id="report-country" placeholder="US" maxlength="2" value="${esc(report?.country)}"></label></div>
   <label class="field">Комментарий<textarea id="report-comment" data-report-key="${esc(key)}" rows="2">${esc(report?.comment)}</textarea></label>
@@ -778,7 +786,7 @@ function reportRowsDialog(key){
     const logUrl=safeUrl(attempt.logs);
     return `<tr><td>${esc(name(id))}</td><td>${esc(format)}</td><td>${chip(attempt.status,tones[attempt.status])}</td><td>${esc(attempt.actual||'—')}</td><td>${logUrl?href(logUrl,'Логи'):esc(attempt.logs||'—')}</td>${commentCell(attempt.comment)}</tr>`;
   }).join('');
-  modal('Строки отчёта',`<div class="inline">${badge(platform)} <span class="mono">${release} · ${esc(app.id)}</span> ${href(report.url,report.name||'Google Sheets')}</div>
+  modal('Строки отчёта',`<div class="inline">${badge(platform)} <span class="mono bundle-id-text">${release} · ${esc(bundleDisplayName(app))}</span> ${href(report.url,report.name||'Google Sheets')}</div>
     <div class="divider"></div><div class="table-wrap"><table>
     <thead><tr><th>Сеть</th><th>Формат</th><th>Результат</th><th>Страна</th><th>Логи</th><th>Комментарий</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`,true);
@@ -897,14 +905,14 @@ async function exportResults(button){
   const app=bundle();
   if(!app)return;
   const rows=checklistRows(app);
-  const filename=`QA-${release}-${platform}-${app.id}.xls`;
+  const filename=`QA-${release}-${platform}-${app.id.slice(0,180)}.xls`;
   button.disabled=true;
   try{
     const xls=await loadXlsLibrary();
     const book=xls.utils.book_new(),sheet=xls.utils.aoa_to_sheet(rows);
     sheet['!cols']=[24,14,25,11,17,32,48,12,18,30,18].map(wch=>({wch}));
     xls.utils.book_append_sheet(book,sheet,'Результаты');
-    xls.writeFile(book,filename,{bookType:'biff8'});
+    xls.writeFile(book,filename,{bookType:'biff8',bookSST:true});
   }catch{
     toast('Не удалось загрузить экспорт XLS. Попробуйте ещё раз.');
   }finally{button.disabled=false}
@@ -1037,12 +1045,16 @@ document.addEventListener('submit',e=>{
   switch(form.getAttribute('id')){
     case 'bundle-form':{
       const newId=text('id');
+      if(!new RegExp('^(?:'+bundleIdPatterns[platform]+')$').test(newId)){
+        formError(platform==='iOS'?'Идентификатор приложения iOS должен состоять только из цифр.':'Укажите идентификатор приложения в формате com.example.app.');
+        return;
+      }
       if(state().bundles.some(app=>app.id===newId)){formError('Этот бандл уже есть на выбранной платформе.');return}
       const url=text('report-url'),comment=text('report-comment'),ref=url?sheetRef(url):null;
       if(url&&!ref){formError('Укажите ссылку на вкладку Google Sheets с параметром gid.');return}
       if(comment&&!ref){formError('Добавьте ссылку на отчёт, чтобы сохранить комментарий.');return}
       const template=text('template')==='full-max'?'full-max':'empty';
-      const app=makeBundle(newId,formatList.slice(),bundle()?.optimal??true,template);
+      const app=makeBundle(newId,formatList.slice(),bundle()?.optimal??true,template,text('name'));
       if(ref){
         app.reports[ref.key]={url:ref.url,name:'QA-отчёт',country:'',comment,when:new Date().toISOString(),results:{}};
         view='tests';
