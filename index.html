@@ -21,6 +21,11 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 .bundle-details{margin:0}.bundle-details[open]{display:grid;gap:8px;flex-basis:100%;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
 .bundle-details form{align-items:flex-end}.bundle-details form .field{margin:0}
 .bundle-details form .feedback{flex-basis:100%;margin:0}.bundle-details form .feedback:empty{display:none}
+.bundle-report-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex-basis:100%}
+.bundle-report-fields .field textarea{min-height:58px}
+.report-info{min-width:0;overflow-wrap:anywhere}
+.report-comment{white-space:pre-wrap;margin-top:4px}
+@media(max-width:640px){.bundle-report-fields{grid-template-columns:1fr}.report-item{align-items:flex-start}}
 .prep-panel table{min-width:680px}.prep-panel td:first-child{width:28%}.prep-panel td:nth-child(2){width:15%}
 .table-count{padding:12px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 .sort-header{display:inline-flex;align-items:center;gap:5px;padding:0;text-align:left;font-weight:inherit}
@@ -364,6 +369,10 @@ function appSelect(){
 function appContext(){
   return `<div class="inline"><b>Бандл</b> ${appSelect()}</div>`;
 }
+function removeBundleButton(){
+  return btn(icon('trash'),'delete-bundle','small delete-bundle',
+    `aria-label="Удалить выбранный бандл" title="Удалить выбранный бандл" ${disabled(closed())}`);
+}
 function panelHead(title,action=''){
   return `<div class="panel-head"><div class="inline"><h2>${title}</h2> ${badge(platform)}</div>${action}</div>`;
 }
@@ -470,8 +479,7 @@ function prepView(nodes){
     ['build','Сборка',n=>b.optimal&&optimal(n.id)===true?2:Number(!!built(b,n.id))],
     ['config','В конфиге',n=>Number(prep(b,n.id).config)]
   ];
-  const remove=btn(icon('trash'),'delete-bundle','small delete-bundle',`aria-label="Удалить выбранный бандл" title="Удалить выбранный бандл" ${disabled(closed())}`);
-  return `<section class="panel prep-panel">${panelHead('Подготовка бандла',`<div class="actions">${buttons}${remove}</div>`)}
+  return `<section class="panel prep-panel">${panelHead('Подготовка бандла',`<div class="actions">${buttons}${removeBundleButton()}</div>`)}
     <div class="bundle-tools">${appContext()}${bundleControls()}</div>
     ${toolbar(filters)}
     ${tableList(columns,rows,n=>{
@@ -499,7 +507,7 @@ function testsView(nodes){
       rows.push({n,c,status});
     }
   }
-  const reports=Object.values(b.reports);
+  const reports=Object.entries(b.reports);
   const columns=[
     ['name','Сеть',({n})=>name(n.id)],
     ['format','Формат',({c})=>c.f],
@@ -510,9 +518,16 @@ function testsView(nodes){
   ];
   const exportResult=btn(icon('download')+' Экспорт результатов','export-results','small export-results');
   const copy=btn(icon('copy')+' Скопировать','copy-checklist','small');
-  return `<section class="panel report-list">${panelHead('QA-отчёты',btn(icon('link')+' Привязать отчёт','import','primary',disabled(closed())))}
+  const attach=btn(icon('link')+' Привязать отчёт','import','primary',disabled(closed()));
+  return `<section class="panel report-list">${panelHead('QA-отчёты',`<div class="actions">${attach}${removeBundleButton()}</div>`)}
     <div class="bundle-tools">${appContext()}${bundleControls()}</div>
-    ${reports.map(s=>`<div class="report-item"><span>${href(s.url,s.name||'Google Sheets')} <small class="muted">· Результатов: ${Object.keys(s.results).length} · ${esc(s.country||'Страна не задана')}</small></span></div>`).join('')||'<div class="report-item muted">Пока нет привязанных отчётов для этого бандла.</div>'}</section>
+    ${reports.map(([key,report])=>`<div class="report-item">
+      <div class="report-info">${href(report.url,report.name||'Google Sheets')}
+        <small class="muted">· Результатов: ${Object.keys(report.results).length} · ${esc(report.country||'Страна не задана')}</small>
+        ${report.comment?`<p class="report-comment"><strong>Комментарий:</strong> ${esc(report.comment)}</p>`:''}
+      </div>
+      ${!closed()?btn('Редактировать отчёт','edit-report','small',`data-key="${esc(key)}"`):''}
+    </div>`).join('')||'<div class="report-item muted">Пока нет привязанных отчётов для этого бандла.</div>'}</section>
     <section class="panel">${panelHead('Чек-лист бандла',`<div class="actions">${exportResult}${copy}</div>`)}
     ${toolbar([['all','Все результаты'],...statusList,['carry','Перенесено']])}
     ${tableList(columns,rows,({n,c,status})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${esc(availability(n.id))}</td><td>${chip(status,tones[status])}</td><td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}"`)}</td></tr>`,'проверок')}</section>`;
@@ -548,6 +563,10 @@ function bundleControls(){
   return `${settings}<details class="bundle-details"><summary>Добавить бандл</summary><form id="bundle-form" class="actions">
       <label class="field">Идентификатор приложения<input name="id" required pattern="[A-Za-z0-9_\\-]+(\\.[A-Za-z0-9_\\-]+)+" placeholder="com.example.app"></label>
       <label class="field">Начальное состояние<select name="template">${options([['empty','Пустой конфиг'],['full-max','Full MAX пресет']],'empty')}</select></label>
+      <div class="bundle-report-fields">
+        <label class="field">Ссылка на отчёт (необязательно)<input name="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
+        <label class="field">Комментарий к отчёту<textarea name="report-comment" rows="2"></textarea></label>
+      </div>
       <button class="btn primary small">Добавить</button><div class="feedback" id="form-error"></div></form></details>`;
 }
 function confirmBundleRemoval(){
@@ -728,14 +747,17 @@ const normalize=s=>String(s||'').toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
 const aliases=new Map();
 for(const [id,n] of Object.entries(DATA.seeds))for(const alias of [id,n.name,n.label])aliases.set(normalize(alias),id);
 for(const [key,id] of Object.entries({admob:'google',googlemobileads:'google',unityads:'unity',facebookads:'facebook',meta:'facebook',facebookaudiencenetwork:'facebook',liftoff:'vungle',fyber:'fyber'}))aliases.set(key,id);
-function importDialog(){
+function importDialog(key=''){
+  const report=bundle()?.reports[key];
+  if(key&&!report)return;
   runDraft=null;
-  modal('Привязать QA-отчёт',`<div class="inline">${badge(platform)} <span class="mono">${release} · ${esc(bundle().id)}</span></div>
-  <label class="field">Ссылка на вкладку Google Sheets<input id="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
-  <div class="split"><label class="field">Название прогона<input id="report-name" placeholder="Например, повторный прогон"></label><label class="field">Фактическая страна прогона (необязательно)<input id="report-country" placeholder="US" maxlength="2"></label></div>
+  modal(report?'Редактировать QA-отчёт':'Привязать QA-отчёт',`<div class="inline">${badge(platform)} <span class="mono">${release} · ${esc(bundle().id)}</span></div>
+  <label class="field">Ссылка на вкладку Google Sheets<input id="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…" value="${esc(report?.url)}" ${report?'readonly':''}></label>
+  <div class="split"><label class="field">Название прогона<input id="report-name" placeholder="Например, повторный прогон" value="${esc(report?.name)}"></label><label class="field">Фактическая страна прогона (необязательно)<input id="report-country" placeholder="US" maxlength="2" value="${esc(report?.country)}"></label></div>
+  <label class="field">Комментарий<textarea id="report-comment" data-report-key="${esc(key)}" rows="2">${esc(report?.comment)}</textarea></label>
   <label class="field">Строки отчёта (для закрытой таблицы)<textarea id="report-data" placeholder="Скопируйте ячейки с заголовками Network, Adv Type, Status, Logs, Comment Mediations"></textarea></label>
   <p class="fine">По ссылке читается доступная без входа вкладка. Для закрытой таблицы вставьте ячейки. Импорт обновит итоги для форматов из отчёта. Ручные записи останутся в истории.</p>
-  <div class="actions" style="margin-top:12px">${btn('Подставить пример','sample','small')}${btn('Только сохранить ссылку','link-only','small')}${btn('Проверить строки','preview','primary')}</div><div role="status" class="feedback" id="import-msg"></div><div id="preview"></div>`,true);
+  <div class="actions" style="margin-top:12px">${report?'':btn('Подставить пример','sample','small')}${btn(report?'Сохранить изменения':'Только сохранить ссылку','link-only','small')}${btn('Проверить строки','preview','primary')}</div><div role="status" class="feedback" id="import-msg"></div><div id="preview"></div>`,true);
 }
 function importParams(){
   const ref=sheetRef($('#report-url').value.trim()),actual=$('#report-country').value.trim().toUpperCase();
@@ -799,15 +821,18 @@ function finishReport(linkOnly){
   try{
     if(closed())return;
     const {ref,actual,title}=linkOnly?importParams():runDraft.params;
-    const b=bundle(),previous=b.reports[ref.key],when=new Date().toISOString();
+    const b=bundle(),previous=b.reports[ref.key];
+    const when=linkOnly&&previous?.when?previous.when:new Date().toISOString();
+    const field=$('#report-comment');
+    const comment=field.value.trim()||(field.dataset.reportKey===ref.key?'':previous?.comment||'');
     const results=linkOnly?previous?.results||{}:{};
     if(!linkOnly){
       for(const e of runDraft.entries.filter(e=>!e.error)){
         (results[e.key]??=[]).push({status:e.status,actual:e.actual,logs:e.logs,comment:e.comment,when});
       }
     }
-    b.reports[ref.key]={url:ref.url,name:title||previous?.name||'QA-отчёт',country:actual||previous?.country||'',when,results};
-    save();closeModal();render();toast(linkOnly?'Ссылка сохранена':'Результаты импортированы');
+    b.reports[ref.key]={url:ref.url,name:title||previous?.name||'QA-отчёт',country:actual||previous?.country||'',comment,when,results};
+    save();closeModal();render();toast(linkOnly?'Отчёт сохранён':'Результаты импортированы');
   }catch(err){$('#import-msg').textContent=err.message}
 }
 function resetList(){query='';filter='all'}
@@ -923,6 +948,7 @@ document.addEventListener('click',async event=>{
     case 'copy-checklist':await copyText(checklistText(),'Чек-лист для Google Sheets');break;
     case 'export-results':await exportResults(target);break;
     case 'import':if(!closed())importDialog();break;
+    case 'edit-report':if(!closed())importDialog(target.dataset.key);break;
     case 'sample':
       ++importEpoch;runDraft=null;$('#preview').innerHTML='';$('#report-url').value=exampleUrl;$('#report-data').value=DATA.example.map(row=>row.map(v=>v??'').join('\t')).join('\n');$('#report-name').value='Пример QA-анализа';$('#report-country').value='';$('#import-msg').textContent='В примере фактическая страна не указана.';break;
     case 'preview':await previewReport();break;
@@ -987,10 +1013,22 @@ document.addEventListener('submit',e=>{
     case 'bundle-form':{
       const newId=text('id');
       if(state().bundles.some(app=>app.id===newId)){formError('Этот бандл уже есть на выбранной платформе.');return}
+      const url=text('report-url'),comment=text('report-comment'),ref=url?sheetRef(url):null;
+      if(url&&!ref){formError('Укажите ссылку на вкладку Google Sheets с параметром gid.');return}
+      if(comment&&!ref){formError('Добавьте ссылку на отчёт, чтобы сохранить комментарий.');return}
       const template=text('template')==='full-max'?'full-max':'empty';
       const app=makeBundle(newId,formatList.slice(),bundle()?.optimal??true,template);
+      if(ref){
+        app.reports[ref.key]={url:ref.url,name:'QA-отчёт',country:'',comment,when:new Date().toISOString(),results:{}};
+        view='tests';
+      }
       state().bundles.push(app);state().selected=newId;
-      resetList();save();render();$('[data-bundle]').focus();toast('Бандл добавлен');break;
+      resetList();save();render();$('[data-bundle]').focus();
+      if(ref){
+        importDialog(ref.key);
+        void previewReport();
+      }else toast('Бандл добавлен');
+      break;
     }
     case 'case-form':{
       const b=findBundle(appId);
