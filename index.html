@@ -27,6 +27,13 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 .report-comment{white-space:pre-wrap;margin-top:4px}
 .report-row-comment{min-width:170px;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere}
 .bundle-id-text{min-width:0;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+.release-tools{display:flex;align-items:center;gap:7px;min-width:0}
+.release-control select{max-width:min(260px,40vw)}
+.release-tools .actions{gap:5px;flex-wrap:nowrap}
+.release-platform-field{border:1px solid var(--line);border-radius:8px;padding:8px 11px;margin:0}
+.release-platform-field legend{font-size:13px;font-weight:600}
+@media(max-width:640px){.hero{flex-wrap:wrap;align-items:flex-start}.release-tools{width:100%;justify-content:space-between}.release-control select{max-width:48vw}}
 @media(max-width:640px){.bundle-report-fields{grid-template-columns:1fr}.report-item{align-items:flex-start}}
 .prep-panel table{min-width:680px}.prep-panel td:first-child{width:28%}.prep-panel td:nth-child(2){width:15%}
 .table-count{padding:12px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
@@ -67,7 +74,8 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 </head>
 <body>
 <header class="top"><div class="wrap"><div class="brand"><span class="mark" id="mark"></span><b>CAS</b><i></i><span>QA Workspace</span></div><div class="top-right"><span class="local"><i class="dot"></i> Локальный прототип</span><button class="btn" data-action="sources">Источники данных ↗</button></div></div></header>
-<main class="wrap"><div class="crumb" id="crumb"></div><div class="hero"><div><h1>Адаптеры сетей</h1><div class="meta" id="release-meta"></div></div><label class="selectwrap release-control"><span>Релиз SDK</span><select id="release" aria-label="Релиз SDK"></select></label></div>
+<main class="wrap"><div class="crumb" id="crumb"></div><div class="hero"><div><h1>Адаптеры сетей</h1><div class="meta" id="release-meta"></div></div>
+<div class="release-tools"><label class="selectwrap release-control"><span>Релиз SDK</span><select id="release" aria-label="Релиз SDK"></select></label><div class="actions" id="release-actions"></div></div></div>
 <div class="platforms" id="platforms" aria-label="Платформы"></div><div class="switchrow"><nav class="tabs" id="tabs" aria-label="Разделы релиза"></nav><button class="btn small" data-action="compare">Сравнить платформы</button></div>
 <div id="content"></div><footer class="footer"><span>Бандлы и начальные результаты демонстрационные.</span><span id="source-summary" class="source-state" role="status"></span><span id="save-note">Изменения сохраняются в этом браузере</span></footer></main>
 <dialog id="dialog" aria-labelledby="dialog-heading"><header class="dialog-head"><div class="modal-title" id="dialog-title"></div><button class="iconbtn" aria-label="Закрыть" data-action="close">✕</button></header><div class="dialog-body" id="dialog-body"></div></dialog>
@@ -97,17 +105,18 @@ const displayGeo=g=>g==='ANY'?'Любая':g.startsWith('!')?'Кроме '+g.sli
 const ck=(id,f)=>id+'|'+f;
 const dateText=s=>new Date(s+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 const d=new URLSearchParams(location.hash.slice(1));
-let release=tags.includes(d.get('release'))?d.get('release'):newTag, platform=platforms.includes(d.get('platform'))?d.get('platform'):'Android';
+let release='',platform='Android';
 let view='networks', query='',filter='all',openNetwork=null,runDraft=null;
 const tableSort={};
-const STORE='cas-network-qa.snapshot.2';
+const STORE='cas-network-qa.snapshot.3';
+const PREVIOUS_STORE='cas-network-qa.snapshot.2';
 const LEGACY_STORE='cas-network-qa.snapshot.1';
-const releaseData=(r=release,p=platform)=>DATA.releases[r][p];
+const releasePattern=/^[0-9]+\.[0-9]+\.[0-9]+.*$/u;
 const repo=(p)=>'https://github.com/cleveradssolutions/CAS-'+p;
 const relUrl=(r,p)=>repo(p)+'/releases/tag/'+r;
 const catUrl=(r,p)=>repo(p)+'/blob/'+r+'/Adapters/README.md';
 const seed=id=>DATA.seeds[id];
-const name=id=>seed(id).label;
+const name=id=>seed(id)?.label||githubNetwork(id)?.name||id;
 const external=JSON.parse(document.getElementById('external-snapshot').textContent);
 const sources={
   sheet:{label:'Справочник сетей',url:networksUrl,load:loadNetworks},
@@ -121,7 +130,13 @@ for(const key of Object.keys(sources)){
   }catch{}
 }
 const networkInfo=id=>external.sheet.rows[id];
-const optimal=id=>external.optimal.rows[id];
+const githubNetwork=id=>external.optimal.rows[id];
+const optimal=id=>{
+  const record=githubNetwork(id);
+  return typeof record==='boolean'?record:record?.optimal;
+};
+const networkFormats=id=>networkInfo(id)?.formats||githubNetwork(id)?.formats||[];
+const isArtifact=id=>/^[a-z0-9][a-z0-9_-]*$/.test(id);
 const rank=id=>({'1':'high','2':'medium','3':'low'}[networkInfo(id)?.tier]||'none');
 function makeBundle(id,formats,optimal,template,name=''){
   return {id,name,formats,optimal,template,prep:{},manual:{},reports:{}};
@@ -134,7 +149,7 @@ function makeState(){
       const a=makeBundle('com.example.cas.showcase',formatList.slice(),true,'demo');
       const b=makeBundle('com.example.cas.arcade',['Banner','Interstitial','Rewarded'],true,'arcade');
       row.platforms[p]={bundles:[a,b],selected:a.id,waive:{}};
-      for(const id of Object.keys(releaseData(r,p).catalog)){
+      for(const id of Object.keys(DATA.releases[r][p].catalog)){
         const cfg=DATA.configs[p][id];
         for(const app of [a,b]){
           const first=app===a;
@@ -151,7 +166,7 @@ function makeState(){
         app.manual[ck(id,f)]=[{status,actual,comment:'Демонстрационный прогон',when:r===oldTag?'2026-10-26T12:00:00Z':'2026-11-20T12:00:00Z'}];
       };
       if(r===oldTag){
-        for(const id of Object.keys(releaseData(r,p).changes)){
+        for(const id of Object.keys(DATA.releases[r][p].changes)){
           const info=networkInfo(id);
           if(!info)continue;
           for(const f of info.formats){
@@ -220,20 +235,57 @@ function migrateState(saved){
 }
 let db, saveProblem='';
 try{
-  const saved=JSON.parse(localStorage.getItem(STORE));
+  const saved=JSON.parse(localStorage.getItem(STORE)??localStorage.getItem(PREVIOUS_STORE));
   const legacy=!saved&&JSON.parse(localStorage.getItem(LEGACY_STORE));
-  if(saved?.schema===2&&saved.releases?.[newTag])db=saved;
+  if(saved?.schema===2&&saved.releases)db=saved;
   else if(legacy?.schema===1&&legacy.releases?.[newTag]){
     db=migrateState(legacy);
     try{localStorage.setItem(STORE,JSON.stringify(db))}catch{saveProblem='Сохранение недоступно'}
   }else db=makeState();
 }catch{db=makeState();saveProblem='Хранилище браузера недоступно или сохранение повреждено'}
-const state=(r=release,p=platform)=>db.releases[r].platforms[p];
+const releaseName=id=>db.releases[id]?.name||id;
+const state=(r=release,p=platform)=>db.releases[r]?.platforms[p];
+const activePlatforms=(r=release)=>platforms.filter(p=>state(r,p));
+const releaseBase=label=>label.match(/^[0-9]+\.[0-9]+\.[0-9]+/u)?.[0]||'';
+function releaseIds(){
+  return Object.keys(db.releases).sort((a,b)=>{
+    const left=releaseName(a),right=releaseName(b);
+    const leftBase=releaseBase(left),rightBase=releaseBase(right);
+    return collator.compare(leftBase,rightBase)||Number(left===leftBase)-Number(right===rightBase)||collator.compare(left,right);
+  });
+}
+function selectContext(r,p){
+  release=Object.hasOwn(db.releases,r)?r:releaseIds().at(-1)||'';
+  const available=activePlatforms();
+  platform=available.includes(p)?p:available[0]||'Android';
+}
+function previousRelease(r,p){
+  const ids=releaseIds().filter(id=>state(id,p));
+  return ids[ids.indexOf(r)-1];
+}
+function releaseData(r=release,p=platform){
+  const original=DATA.releases[r]?.[p];
+  const manual=state(r,p)?.adapters;
+  if(!manual||!Object.keys(manual).length)return original||{catalog:{},changes:{}};
+  const catalog={...original?.catalog},changes={...original?.changes};
+  for(const [id,entry] of Object.entries(manual)){
+    catalog[id]={version:entry.version};
+    changes[id]={kind:entry.kind,listed:[]};
+  }
+  return {catalog,changes,date:original?.date};
+}
+function adapterRecord(id,r=release,p=platform){
+  for(let current=r;current;current=previousRelease(current,p)){
+    const item=releaseData(current,p).catalog[id];
+    if(item)return item;
+  }
+  return {version:''};
+}
 const findBundle=id=>state().bundles.find(b=>b.id===id);
 const bundle=()=>findBundle(state().selected)||state().bundles[0];
 const bundleDisplayName=app=>app.name?app.name+' · '+app.id:app.id;
 const bundleOptions=(apps=state().bundles)=>apps.map(app=>[app.id,bundleDisplayName(app)]);
-const closed=()=>db.releases[release].closed;
+const closed=()=>!!db.releases[release]?.closed;
 const prep=(app,id)=>app.prep[id]??{
   take:['custom','empty','full-max'].includes(app.template),
   config:app.template==='full-max'&&fullMaxPreset.has(id),
@@ -275,26 +327,26 @@ function coverageFor(platformState,key,bundles=platformState.bundles){
 }
 const coverage=(r,p,id,f,bundles)=>coverageFor(state(r,p),ck(id,f),bundles);
 function plan(r=release,p=platform){
-  const key=r+p;
+  const key=r+'|'+p;
   if(memo.has(key))return memo.get(key);
   const frozen=db.releases[r].closed&&db.releases[r].frozen?.[p];
   if(frozen)return frozen;
-  const src=releaseData(r,p), out={};
+  const src=releaseData(r,p), out=Object.create(null);
   function entry(id){
     return out[id]??=( {id,kind:src.changes[id]?.kind||'carry',cases:[]} );
   }
   for(const id of Object.keys(src.changes)){
-    entry(id).cases=(networkInfo(id)?.formats||[]).map(f=>({f,from:''}));
+    entry(id).cases=networkFormats(id).map(f=>({f,from:''}));
   }
-  const previous=tags[tags.indexOf(r)-1];
+  const previous=previousRelease(r,p);
   if(previous)for(const n of Object.values(plan(previous,p))){
     if(Object.hasOwn(src.changes,n.id))continue;
-    const info=networkInfo(n.id);
-    if(!src.catalog[n.id]||!info)continue;
+    const formats=networkFormats(n.id);
+    if(DATA.releases[r]?.[p]&&!src.catalog[n.id])continue;
     for(const c of n.cases){
       const v=coverage(previous,p,n.id,c.f);
-      if(v.pass||v.waive||!info.formats.includes(c.f))continue;
-      entry(n.id).cases.push({f:c.f,from:c.from||previous});
+      if(v.pass||v.waive||!formats.includes(c.f))continue;
+      entry(n.id).cases.push({f:c.f,from:c.from||previous,...(c.fromLabel?{fromLabel:c.fromLabel}:{})});
     }
   }
   memo.set(key,out);return out;
@@ -331,9 +383,11 @@ const availability=id=>{
   return geo?reqGeo(geo).map(displayGeo).join(', '):'Нет данных';
 };
 const carry=n=>n.cases.some(c=>c.from);
+const carryOrigin=id=>DATA.releases[id]&&releaseName(id)===id?id.split('-')[0]:releaseName(id);
+const caseOrigin=c=>c.fromLabel||carryOrigin(c.from);
 const carryLabel=n=>{
-  const origins=[...new Set(n.cases.map(c=>c.from).filter(Boolean))];
-  return origins.length?'Перенос из '+origins.map(tag=>tag.split('-')[0]).join(', '):'';
+  const origins=[...new Set(n.cases.filter(c=>c.from).map(caseOrigin))];
+  return origins.length?'Перенос из '+origins.join(', '):'';
 };
 const kindLabel=n=>n.kind==='new'?'Новый адаптер':n.kind==='carry'?carryLabel(n):'Обновление';
 const checked=x=>x?'checked':'', disabled=x=>x?'disabled':'';
@@ -346,6 +400,49 @@ function modal(title,html,wide=false,back=false){
   if(!el.open){el.showModal();el.scrollTop=0}
 }
 function closeModal(){++importEpoch;runDraft=null;$('#dialog').close();openNetwork=null}
+function releaseDialog(editing=false){
+  const current=editing?db.releases[release]:null;
+  const selected=current?activePlatforms():platforms;
+  modal(editing?'Редактировать релиз SDK':'Добавить релиз SDK',`<form id="release-form" data-edit="${editing}">
+    <label class="field">Название релиза<input name="name" required pattern="${esc(releasePattern.source)}" title="Начните с версии вида 4.8.6" placeholder="4.8.6-beta1" value="${esc(current?releaseName(release):'')}"></label>
+    <fieldset class="release-platform-field"><legend>Платформы</legend><div class="actions">
+    ${platforms.map(p=>`<label class="field-check"><input type="checkbox" name="platform" value="${p}" ${checked(selected.includes(p))} ${disabled(!!current&&selected.includes(p))}> ${p}</label>`).join('')}
+    </div></fieldset>
+    <div id="form-error" class="feedback" role="alert"></div>
+    <div class="dialog-foot">${btn('Отмена','close')}<button class="btn primary">Сохранить</button></div></form>`);
+}
+function confirmReleaseRemoval(){
+  modal('Точно хотите удалить релиз SDK?',`<p class="mono bundle-id-text">${esc(releaseName(release))}</p>
+    <p>Все бандлы, отчёты, результаты тестов и добавленные вручную сети этого релиза будут удалены.</p>
+    <div class="dialog-foot">${btn('Отмена','close','','autofocus')}${btn('Удалить релиз','confirm-delete-release','danger')}</div>`);
+}
+function deleteRelease(){
+  if(!release)return;
+  for(const row of Object.values(db.releases)){
+    for(const nodes of Object.values(row.frozen||{})){
+      for(const node of Object.values(nodes)){
+        for(const c of node.cases)if(c.from===release)c.fromLabel=caseOrigin(c);
+      }
+    }
+  }
+  delete db.releases[release];
+  selectContext('',platform);
+  resetList();commitDialog('Релиз удалён');
+}
+function addNetworkDialog(){
+  if(!release||closed())return;
+  const changes=releaseData().changes;
+  const ids=Object.keys(external.optimal.rows).filter(id=>!Object.hasOwn(changes,id));
+  ids.sort((a,b)=>collator.compare(name(a),name(b)));
+  modal('Добавить сеть',`<div class="inline">${badge(platform)} <span class="mono bundle-id-text">${esc(releaseName(release))}</span></div>
+    <form id="network-form">
+      <label class="field">Сеть<select name="network" required>${options([['',ids.length?'Выберите сеть':'Все сети из каталога уже добавлены'],...ids.map(id=>[id,name(id)])],'')}</select></label>
+      <label class="field">Тип<select name="kind">${options([['update','Обновление'],['new','Новый адаптер']],'update')}</select></label>
+      <label class="field">Версия адаптера (необязательно)<input name="version" placeholder="Например, 6.2.0.0"></label>
+      <div id="form-error" class="feedback" role="alert"></div>
+      <div class="dialog-foot">${btn('Отмена','close')}<button class="btn primary" ${disabled(!ids.length)}>Добавить сеть</button></div>
+    </form>`);
+}
 function safeUrl(raw){try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
 function networkLabel(id){
   const colors=[['#e7eefb','#345ca5'],['#f1e9ff','#6a48a3'],['#deefe8','#247157'],['#fff0d9','#906317'],['#e0eff3','#236779'],['#fae7eb','#a04058']];
@@ -355,10 +452,18 @@ function networkLabel(id){
 }
 const tabDefs=[['networks','grid','Адаптеры'],['prep','prep','Подготовка'],['tests','test','Взято в тест']];
 function render(){
-  $('#release').innerHTML=options(tags.slice().reverse(),release);
-  $('#crumb').innerHTML=icon('layers')+' Релизы SDK <span>/</span> '+esc(release);
-  $('#release-meta').innerHTML=`<span>Опубликован ${dateText(releaseData().date)}</span> · <span>${closed()?'QA завершён':'QA в работе'}</span>`;
-  $('#platforms').innerHTML=platforms.map(p=>{
+  const versions=releaseIds().reverse(),available=activePlatforms(),data=releaseData();
+  $('#release').innerHTML=versions.length?options(versions.map(id=>[id,releaseName(id)]),release):options([['','Нет релизов']],'');
+  $('#release').disabled=!versions.length;
+  $('#release-actions').innerHTML=btn('+ Добавить','add-release','small primary')
+    +btn('Редактировать','edit-release','small',disabled(!release))
+    +btn(icon('trash'),'delete-release','small delete-bundle',`aria-label="Удалить релиз" title="Удалить релиз" ${disabled(!release)}`);
+  $('#crumb').innerHTML=icon('layers')+' Релизы SDK'+(release?' <span>/</span> '+esc(releaseName(release)):'');
+  $('#release-meta').innerHTML=release?`<span>${data.date?'Опубликован '+dateText(data.date):'QA-план'}</span> · <span>${closed()?'QA завершён':'QA в работе'}</span>`:'';
+  $('#platforms').hidden=!release;
+  $('.switchrow').hidden=!release;
+  $('[data-action="compare"]').hidden=available.length<2;
+  $('#platforms').innerHTML=available.map(p=>{
     const data=releaseData(release,p),changes=Object.values(data.changes);
     const added=changes.filter(n=>n.kind==='new').length;
     const totals=Object.values(plan(release,p)).map(n=>stats(n,release,p)).reduce((a,b)=>({pass:a.pass+b.pass,total:a.total+b.total}),{pass:0,total:0});
@@ -383,6 +488,10 @@ function panelHead(title,action=''){
   return `<div class="panel-head"><div class="inline"><h2>${title}</h2> ${badge(platform)}</div>${action}</div>`;
 }
 function renderContent(){
+  if(!release){
+    $('#content').innerHTML=`<section class="panel"><div class="empty">Добавьте релиз SDK, чтобы начать подготовку QA.</div></section>`;
+    return;
+  }
   const nodes=Object.values(plan());
   if(view==='prep')$('#content').innerHTML=prepView(nodes);
   else if(view==='tests')$('#content').innerHTML=testsView(nodes);
@@ -396,7 +505,7 @@ const collator=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
 function filtered(nodes){
   const search=query.toLowerCase();
   return nodes
-    .filter(n=>(name(n.id)+' '+n.id+' '+seed(n.id).name).toLowerCase().includes(search))
+    .filter(n=>(name(n.id)+' '+n.id+' '+(seed(n.id)?.name||'')).toLowerCase().includes(search))
     .map(n=>({...n,s:stats(n)}))
     .sort((a,b)=>Number(b.s.open)-Number(a.s.open)
       ||priority[rank(b.id)]-priority[rank(a.id)]
@@ -441,23 +550,25 @@ function netView(nodes){
   const columns=[
     ['name','Сеть',n=>name(n.id)],
     ['type','Тип',kindLabel],
-    ['version','Версия адаптера',n=>releaseData().catalog[n.id].version],
+    ['version','Версия адаптера',n=>adapterRecord(n.id).version],
     ['rank','Важность',n=>priority[rank(n.id)]],
     ['optimal','Optimal Setup',n=>Number(optimal(n.id)??-1)],
-    ['formats','Форматы',n=>networkInfo(n.id)?.formats.length??0],
+    ['formats','Форматы',n=>networkFormats(n.id).length],
     ['countries','Доступность по странам',n=>availability(n.id)],
     ['checked','Проверено форматов',n=>n.s.pass],
     ['','']
   ];
-  return `<section class="panel">${panelHead('Сети релиза',href(relUrl(release,platform),'GitHub'))}${toolbar(filters)}${filter==='ready'?'<div class="toolbar">'+appContext()+'</div>':''}${tableList(columns,rows,n=>{
-    const m=releaseData().catalog[n.id],s=n.s;
-    return `<tr class="open-row"><td>${netName(n,{showType:false})}</td><td class="type-column">${esc(kindLabel(n))}</td><td class="mono">${m.version}</td><td>${rankBadge(n.id)}</td><td>${optimalBadge(n.id)}</td><td class="format-column">${esc(networkInfo(n.id)?.formats.join(', ')||'Нет данных')}</td><td>${esc(availability(n.id))}</td><td><div class="progresscell" title="Подтверждённые форматы из плана релиза"><span class="track"><b style="width:${100*s.pass/(s.total||1)}%"></b></span> ${s.pass}/${s.total} ${s.fail?chip('Fail','fail'):''}</div></td><td><button class="iconbtn" data-action="network" data-id="${n.id}" aria-label="Открыть ${esc(name(n.id))}">${icon('next')}</button></td></tr>`;
+  const github=DATA.releases[release]?.[platform]?href(relUrl(release,platform),'GitHub'):'';
+  const add=btn('+ Добавить сеть','add-network','small primary',disabled(closed()));
+  return `<section class="panel">${panelHead('Сети релиза',`<div class="actions">${github}${add}</div>`)}${toolbar(filters)}${filter==='ready'?'<div class="toolbar">'+appContext()+'</div>':''}${tableList(columns,rows,n=>{
+    const m=adapterRecord(n.id),s=n.s;
+    return `<tr class="open-row"><td>${netName(n,{showType:false})}</td><td class="type-column">${esc(kindLabel(n))}</td><td class="mono">${esc(m.version||'—')}</td><td>${rankBadge(n.id)}</td><td>${optimalBadge(n.id)}</td><td class="format-column">${esc(networkFormats(n.id).join(', ')||'Нет данных')}</td><td>${esc(availability(n.id))}</td><td><div class="progresscell" title="Подтверждённые форматы из плана релиза"><span class="track"><b style="width:${100*s.pass/(s.total||1)}%"></b></span> ${s.pass}/${s.total} ${s.fail?chip('Fail','fail'):''}</div></td><td><button class="iconbtn" data-action="network" data-id="${n.id}" aria-label="Открыть ${esc(name(n.id))}">${icon('next')}</button></td></tr>`;
   })}</section>`;
 }
 function taskLists(nodes){
   const b=bundle(),taken=nodes.filter(n=>prep(b,n.id).take);
   return {
-    dev:taken.filter(n=>!built(b,n.id)).map(n=>({id:n.id,task:'Добавить адаптер '+releaseData().catalog[n.id].version})),
+    dev:taken.filter(n=>!built(b,n.id)).map(n=>({id:n.id,task:('Добавить адаптер '+(adapterRecord(n.id).version||'')).trim()})),
     cfg:taken.filter(n=>!prep(b,n.id).config).map(n=>({id:n.id,task:'Включить сеть'}))
   };
 }
@@ -543,7 +654,7 @@ function testsView(nodes){
     ${tableList(columns,rows,({n,c,status,comment})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${esc(availability(n.id))}</td><td>${chip(status,tones[status])}</td>${commentCell(comment)}<td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}"`)}</td></tr>`,'проверок')}</section>`;
 }
 function networkDialog(id,bundleId=''){
-  const n=plan()[id],m=releaseData().catalog[id],ch=releaseData().changes[id],info=networkInfo(id);
+  const n=plan()[id],m=adapterRecord(id),ch=releaseData().changes[id],formats=networkFormats(id);
   const selected=findBundle(bundleId);
   const bundles=selected?[selected]:state().bundles;
   const cases=selected?n.cases.filter(c=>canTest(selected,id,c.f)||history(selected,ck(id,c.f)).length):n.cases;
@@ -554,16 +665,16 @@ function networkDialog(id,bundleId=''){
   const blocks=cases.map(c=>{
     const k=ck(id,c.f),v=coverage(release,platform,id,c.f,bundles);
     const evidence=bundles.map(app=>[app,latestResult(history(app,k))]).filter(x=>x[1]).map(([app,e])=>`<div class="fine bundle-id-text">${esc(bundleDisplayName(app))} · ${esc(e.status)}${e.actual?' · '+esc(e.actual):''}</div>`).join('');
-    return `<tr><td>${c.f}${c.from?'<small class="sub">С '+c.from+'</small>':''}</td><td>${v.pass?chip('Подтверждено','ok'):v.waive?chip('Снят перенос','none'):chip('Открыто','warn')} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive?'<small class="sub">'+esc(v.waive)+'</small>':''}</td><td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}" ${disabled(!bundles.length)}`)}</td></tr>`;
+    return `<tr><td>${c.f}${c.from?'<small class="sub">С '+esc(caseOrigin(c))+'</small>':''}</td><td>${v.pass?chip('Подтверждено','ok'):v.waive?chip('Снят перенос','none'):chip('Открыто','warn')} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive?'<small class="sub">'+esc(v.waive)+'</small>':''}</td><td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}" ${disabled(!bundles.length)}`)}</td></tr>`;
   }).join('');
-  const previousTag=tags[tags.indexOf(release)-1]||'4.8.3-beta1';
-  const old=m.previous&&ch?.kind!=='new'?`<div class="fine">В ${previousTag} · ${esc(m.previous)}</div>`:'';
-  modal(name(id),`<div class="inline">${badge(platform)} <b class="mono">${release}</b> ${chip(kindLabel(n),n.kind==='new'?'new':'info')}</div>
-  <div class="detail-grid">${item('Версия адаптера',m.version)}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',n.cases.length):''}</div>${old}${listed}
-  <p class="fine">Форматы адаптера${info?' ('+info.formats.length+')':''} · ${esc(info?.formats.join(', ')||'Нет данных')}</p>
+  const previousTag=previousRelease(release,platform)||'4.8.3-beta1';
+  const old=m.previous&&ch?.kind!=='new'?`<div class="fine">В ${esc(releaseName(previousTag))} · ${esc(m.previous)}</div>`:'';
+  modal(name(id),`<div class="inline">${badge(platform)} <b class="mono">${esc(releaseName(release))}</b> ${chip(kindLabel(n),n.kind==='new'?'new':'info')}</div>
+  <div class="detail-grid">${item('Версия адаптера',m.version||'Не указана')}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',n.cases.length):''}</div>${old}${listed}
+  <p class="fine">Форматы адаптера${formats.length?' ('+formats.length+')':''} · ${esc(formats.join(', ')||'Нет данных')}</p>
   <div class="divider"></div><div class="list-title"><h3>Проверки</h3><select class="bundle-select" data-network-bundle aria-label="Фильтр проверок по бандлу" ${disabled(!bundles.length)}>${options([['','Все бандлы'],...bundleOptions()],openNetwork.bundleId)}</select></div>
   ${blocks?`<div class="table-wrap"><table><thead><tr><th>Формат</th><th>Покрытие и бандлы</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div>`:`<p class="empty">${selected?'Нет проверок для выбранного бандла.':'Нет форматов в плане.'}</p>`}
-  <div class="dialog-foot">${href(catUrl(release,platform),'Каталог версии')}</div>`,true);
+  <div class="dialog-foot">${DATA.releases[release]?.[platform]?href(catUrl(release,platform),'Каталог версии'):href(optimalUrl,'Каталог сетей')}</div>`,true);
 }
 function bundleControls(){
   if(closed())return '';
@@ -586,7 +697,7 @@ function bundleControls(){
 function confirmBundleRemoval(){
   const app=bundle();
   if(!app||closed())return;
-  modal('Точно хотите удалить бандл?',`<p class="mono bundle-id-text">${esc(bundleDisplayName(app))} · ${platform} · ${release}</p>
+  modal('Точно хотите удалить бандл?',`<p class="mono bundle-id-text">${esc(bundleDisplayName(app))} · ${platform} · ${esc(releaseName(release))}</p>
     <p style="margin-top:8px">Информация о проведенных тестах тоже будет удалена.</p>
     <div class="dialog-foot">${btn('Отмена','close','','autofocus')}${btn('Удалить бандл','confirm-delete-bundle','danger',`data-id="${esc(app.id)}"`)}</div>`);
 }
@@ -606,31 +717,33 @@ function caseDialog(id,f,bundleId){
   const attrs=`data-id="${id}" data-f="${f}" data-app="${esc(b.id)}"`;
   const apps=state().bundles.filter(app=>app===b||canTest(app,id,f)||history(app,k).length);
   const bundleLabel=openNetwork?`<label class="inline"><span>Бандл</span><select class="bundle-select" data-case-bundle ${attrs}>${options(bundleOptions(apps),b.id)}</select></label>`:`<span class="bundle-id-text">Бандл · ${esc(bundleDisplayName(b))}</span>`;
+  const version=adapterRecord(id).version;
   const timeline=hist.map(e=>`<div class="log">${chip(e.status,tones[e.status])} ${new Date(e.when).toLocaleString('ru-RU')} · ${esc(e.actual||'Страна не указана')}<div>${esc(e.comment||'')} ${e.url?href(e.url,'Отчёт'):''} ${safeUrl(e.logs)?href(safeUrl(e.logs),'Логи'):esc(e.logs||'')}</div></div>`).join('');
-  modal(name(id)+' · '+f,`<div class="inline">${badge(platform)} <span class="mono">${release}</span></div><div class="case-context fine">${bundleLabel}<span>Адаптер ${releaseData().catalog[id].version}</span></div><div class="fine">Доступность по странам · ${esc(availability(id))}</div>
+  modal(name(id)+' · '+f,`<div class="inline">${badge(platform)} <span class="mono">${esc(releaseName(release))}</span></div><div class="case-context fine">${bundleLabel}${version?`<span>Адаптер ${esc(version)}</span>`:''}</div><div class="fine">Доступность по странам · ${esc(availability(id))}</div>
   <h3>Результат проверки</h3>${available?'':`<div class="note warn">${b.formats.includes(f)?'Сеть не взята в тест на этом бандле.':'В бандле недоступен этот формат.'}</div>`}
   <form id="case-form" ${attrs}><fieldset style="border:0;padding:0" ${disabled(closed()||!available)}><div class="split"><label class="field">Статус<select name="status">${options(statusList,last?.status||'Не проверяли')}</select></label><label class="field">Фактическая страна (необязательно)<input name="actual" placeholder="US" maxlength="2" value="${esc(last?.actual||'')}"></label></div>
   <label class="field">Комментарий<input name="comment" placeholder="Что показала проверка"></label><label class="field">Ссылка на логи<input name="logs" type="url" placeholder="https://…"></label><div class="feedback" id="form-error"></div><div class="dialog-foot"><button class="btn primary">Записать результат</button></div></fieldset></form>
   <h3>История бандла</h3>${timeline||'<div class="fine">Прогонов пока нет.</div>'}
   <div class="divider"></div><h3>Перенос в следующий релиз</h3>
-  ${v.pass?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" ${attrs}><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> Не переносить эту проверку версии ${releaseData().catalog[id].version}</label><label class="field">Причина решения<input name="reason" value="${esc(v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`,false,!!openNetwork);
+  ${v.pass?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" ${attrs}><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> Не переносить эту проверку${version?' версии '+esc(version):''}</label><label class="field">Причина решения<input name="reason" value="${esc(v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`,false,!!openNetwork);
 }
 function compareDialog(){
   const cols=platforms.map((p,i)=>{
     const a=releaseData(release,p),other=releaseData(release,platforms[1-i]).changes;
     const ids=Object.keys(a.changes).sort((x,y)=>Number(!!other[x])-Number(!!other[y])||name(x).localeCompare(name(y)));
-    return `<div class="compare"><h3>${badge(p)} · ${ids.length}</h3><ul>${ids.map(id=>`<li><span class="${other[id]?'':'only'}">${esc(name(id))} ${other[id]?'':chip('Только здесь','info')}</span><span class="mono">${a.catalog[id].version}</span></li>`).join('')}</ul></div>`;
+    return `<div class="compare"><h3>${badge(p)} · ${ids.length}</h3><ul>${ids.map(id=>`<li><span class="${other[id]?'':'only'}">${esc(name(id))} ${other[id]?'':chip('Только здесь','info')}</span><span class="mono">${esc(a.catalog[id].version||'—')}</span></li>`).join('')}</ul></div>`;
   }).join('');
-  modal('Сети релиза · '+release,'<div class="split">'+cols+'</div>',true);
+  modal('Сети релиза · '+releaseName(release),'<div class="split">'+cols+'</div>',true);
 }
 function sourcesDialog(){
-  modal('Источники данных',`<div class="sources"><h3>Сетевые адаптеры · ${release}</h3><p>Списки обновлённых сетей и версии адаптеров взяты из репозиториев для каждого beta-релиза.</p>
-  <div class="files">${platforms.map(p=>`<div>${badge(p)} ${href(relUrl(release,p),'Список обновлений')} · ${href(catUrl(release,p),'Каталог тега')}</div>`).join('')}</div>
+  const github=activePlatforms().filter(p=>DATA.releases[release]?.[p]);
+  modal('Источники данных',`<div class="sources">
+  ${github.length?`<h3>Сетевые адаптеры · ${esc(releaseName(release))}</h3><div class="files">${github.map(p=>`<div>${badge(p)} ${href(relUrl(release,p),'Список обновлений')} · ${href(catUrl(release,p),'Каталог тега')}</div>`).join('')}</div>`:''}
   <div class="list-title"><h3>Форматы, страны, важность и Optimal Setup</h3>${btn('Обновить данные','refresh-sources','small',disabled(refreshing))}</div>
   <p>Важность из Google Sheets: 1 — высокая, 2 — средняя, 3 — низкая. Для обеих платформ Optimal Setup берётся из Android README.</p>
   <div class="files">${Object.entries(sources).map(([key,source])=>`<div>${href(source.url,source.label)} <span class="source-state ${source.failed?'warn':''}">· ${refreshing?'Загрузка…':source.failed?'Источник недоступен · использованы данные от '+dateText(external[key].date):source.loaded?'Загружено из источника':'Снимок от '+dateText(external[key].date)}</span></div>`).join('')}</div>
   <h3>Прогоны и конфигурации</h3><p>Начальные результаты и идентификаторы бандлов демонстрационные. Состояние конфига отмечается в таблице подготовки. Отчёт привязывается к выбранному релизу, платформе и бандлу в разделе «Взято в тест».</p><p>${href(exampleUrl,'Пример QA-отчёта')}</p><div class="divider"></div>
-  <div class="list-title"><div><b>${release} · ${closed()?'QA завершён':'QA в работе'}</b><div class="fine">Завершение фиксирует план и блокирует изменения в обоих списках платформ.</div></div>${btn(closed()?'Возобновить QA':'Завершить QA','lock','small')}</div></div>`);
+  ${release?`<div class="list-title"><div><b>${esc(releaseName(release))} · ${closed()?'QA завершён':'QA в работе'}</b><div class="fine">Завершение фиксирует план и закрывает редактирование проверок.</div></div>${btn(closed()?'Возобновить QA':'Завершить QA','lock','small')}</div>`:''}</div>`);
 }
 function parseNetworks(data){
   if(!data?.table||!['ok','warning'].includes(data.status))throw Error('Справочник сетей недоступен');
@@ -638,11 +751,11 @@ function parseNetworks(data){
   const artifact=header.indexOf('artifact'),formats=header.indexOf('форматы');
   const geo=header.indexOf('iscountryspecial'),tier=header.findIndex(h=>h.startsWith('значимость'));
   if(Math.min(artifact,formats,geo,tier)<0)throw Error('Не найдены столбцы справочника сетей');
-  const catalog={};
+  const catalog=Object.create(null);
   for(const {c} of rows){
     const cell=index=>String(c[index]?.v??'').trim();
     const id=cell(artifact).toLowerCase();
-    if(!id||!Object.hasOwn(DATA.seeds,id))continue;
+    if(!isArtifact(id))continue;
     const listed=cell(formats).split(',').map(value=>formatList.find(f=>normalize(f)===normalize(value)));
     const countries=cell(geo), level=cell(tier);
     if(!listed.every(Boolean)||!countries||!reqGeo(countries).every(rule=>/^(ANY|!?[A-Z]{2})$/.test(rule))){
@@ -697,10 +810,13 @@ function parseOptimal(raw){
   const rows=raw.split(/\r?\n/).filter(line=>line.startsWith('|')).map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()));
   const header=rows.findIndex(row=>row.includes('Artifact')&&row.includes('Optimal'));
   if(header<0)throw Error('Не найдена таблица Optimal Setup');
-  const artifact=rows[header].indexOf('Artifact'),opt=rows[header].indexOf('Optimal'),catalog={};
+  const artifact=rows[header].indexOf('Artifact'),opt=rows[header].indexOf('Optimal'),catalog=Object.create(null);
+  const label=rows[header].indexOf('Adapter'),supported=rows[header].indexOf('Supported Formats');
   for(const row of rows.slice(header+2)){
-    const id=row[artifact]?.replaceAll('\x60','');
-    if(id&&Object.hasOwn(DATA.seeds,id)&&/[✓✗]/.test(row[opt]))catalog[id]=row[opt].includes('✓');
+    const id=row[artifact]?.replaceAll('\x60','')?.toLowerCase();
+    if(!id||!isArtifact(id)||!/[✓✗]/.test(row[opt]))continue;
+    const formats=(row[supported]||'').split(',').map(value=>formatList.find(f=>normalize(f)===normalize(value))).filter(Boolean);
+    catalog[id]={name:row[label]?.replaceAll('\x60','').replace(/\s*🧪/gu,'')||id,formats,optimal:row[opt].includes('✓')};
   }
   if(!Object.keys(catalog).length)throw Error('Таблица Optimal Setup пуста');
   return catalog;
@@ -765,7 +881,7 @@ function importDialog(key=''){
   const report=bundle()?.reports[key];
   if(key&&!report)return;
   runDraft=null;
-  modal(report?'Редактировать QA-отчёт':'Привязать QA-отчёт',`<div class="inline">${badge(platform)} <span class="mono bundle-id-text">${release} · ${esc(bundleDisplayName(bundle()))}</span></div>
+  modal(report?'Редактировать QA-отчёт':'Привязать QA-отчёт',`<div class="inline">${badge(platform)} <span class="mono bundle-id-text">${esc(releaseName(release))} · ${esc(bundleDisplayName(bundle()))}</span></div>
   <label class="field">Ссылка на вкладку Google Sheets<input id="report-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…" value="${esc(report?.url)}" ${report?'readonly':''}></label>
   <div class="split"><label class="field">Название прогона<input id="report-name" placeholder="Например, повторный прогон" value="${esc(report?.name)}"></label><label class="field">Фактическая страна прогона (необязательно)<input id="report-country" placeholder="US" maxlength="2" value="${esc(report?.country)}"></label></div>
   <label class="field">Комментарий<textarea id="report-comment" data-report-key="${esc(key)}" rows="2">${esc(report?.comment)}</textarea></label>
@@ -786,7 +902,7 @@ function reportRowsDialog(key){
     const logUrl=safeUrl(attempt.logs);
     return `<tr><td>${esc(name(id))}</td><td>${esc(format)}</td><td>${chip(attempt.status,tones[attempt.status])}</td><td>${esc(attempt.actual||'—')}</td><td>${logUrl?href(logUrl,'Логи'):esc(attempt.logs||'—')}</td>${commentCell(attempt.comment)}</tr>`;
   }).join('');
-  modal('Строки отчёта',`<div class="inline">${badge(platform)} <span class="mono bundle-id-text">${release} · ${esc(bundleDisplayName(app))}</span> ${href(report.url,report.name||'Google Sheets')}</div>
+  modal('Строки отчёта',`<div class="inline">${badge(platform)} <span class="mono bundle-id-text">${esc(releaseName(release))} · ${esc(bundleDisplayName(app))}</span> ${href(report.url,report.name||'Google Sheets')}</div>
     <div class="divider"></div><div class="table-wrap"><table>
     <thead><tr><th>Сеть</th><th>Формат</th><th>Результат</th><th>Страна</th><th>Логи</th><th>Комментарий</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`,true);
@@ -804,17 +920,21 @@ function analyzeRows(raw,params,overrides={}){
   const pl=col('platform','платформа'),sdk=col('cassdk','версияcas'),appId=col('bundle','бандл'),adapter=col('adapter','версияадаптера');
   if(Math.min(n,f,s)<0)throw Error('Не найдены заголовки Network, Adv Type и Status.');
   const out=[],planned=plan(),app=bundle();
+  const namesInPlan=new Map(Object.keys(planned).flatMap(id=>[[normalize(id),id],[normalize(name(id)),id]]));
+  const releaseNames=[releaseName(release),...(db.releases[release].previousNames||[])];
   for(const [i,row] of rows.entries()){
     if(!row.some(x=>String(x||'').trim()))continue;
     const val=j=>String(row[j]||'').trim(),rawName=val(n);
-    const id=(Object.hasOwn(overrides,rawName)?overrides[rawName]:'')||aliases.get(normalize(rawName)),net=planned[id],format=formatList.find(x=>normalize(x)===normalize(val(f)));
+    const alias=normalize(rawName);
+    const id=(Object.hasOwn(overrides,rawName)?overrides[rawName]:'')||namesInPlan.get(alias)||aliases.get(alias);
+    const net=planned[id],format=formatList.find(x=>normalize(x)===normalize(val(f)));
     const status=statusList.find(x=>normalize(x)===normalize(val(s))),country=(val(g)||params.actual).toUpperCase().replace(/^USA$/,'US');
     let error='',canMap=false;
     if(val(pl)&&val(pl).toLowerCase()!==platform.toLowerCase())error='Другая платформа';
-    else if(val(sdk)&&val(sdk)!==release)error='Другой релиз CAS';
+    else if(val(sdk)&&!releaseNames.includes(val(sdk)))error='Другой релиз CAS';
     else if(val(appId)&&val(appId)!==app.id)error='Другой бандл';
     else if(!net){error=id?'Сеть вне плана платформы':'Сеть не распознана';canMap=!id}
-    else if(val(adapter)&&val(adapter)!==releaseData().catalog[id].version)error='Другая версия адаптера';
+    else if(val(adapter)&&adapterRecord(id).version&&val(adapter)!==adapterRecord(id).version)error='Другая версия адаптера';
     else if(!inRun(app,id))error='Сеть не взята на бандл';
     else if(!format||!app.formats.includes(format))error='Формат недоступен в бандле';
     else if(!status)error='Неизвестный статус';
@@ -879,7 +999,7 @@ function checklistRows(app){
     for(const c of n.cases){
       if(!app.formats.includes(c.f))continue;
       const last=latestResult(history(app,ck(n.id,c.f)));
-      rows.push([name(n.id),c.f,availability(n.id),last?.actual||'',last?.status||statusList[0],last?.logs||'',last?.comment||'',platform,release,app.id,releaseData().catalog[n.id].version]);
+      rows.push([name(n.id),c.f,availability(n.id),last?.actual||'',last?.status||statusList[0],last?.logs||'',last?.comment||'',platform,releaseName(release),app.id,adapterRecord(n.id).version||'']);
     }
   }
   return rows;
@@ -905,7 +1025,8 @@ async function exportResults(button){
   const app=bundle();
   if(!app)return;
   const rows=checklistRows(app);
-  const filename=`QA-${release}-${platform}-${app.id.slice(0,180)}.xls`;
+  const safeRelease=releaseName(release).replace(/[<>:"/\\|?*]/g,'_').slice(0,60);
+  const filename=`QA-${safeRelease}-${platform}-${app.id.slice(0,155)}.xls`;
   button.disabled=true;
   try{
     const xls=await loadXlsLibrary();
@@ -924,6 +1045,11 @@ document.addEventListener('click',async event=>{
   const {action,id,f}=target.dataset;
   switch(action){
     case 'close':closeModal();break;
+    case 'add-release':releaseDialog();break;
+    case 'edit-release':releaseDialog(true);break;
+    case 'delete-release':confirmReleaseRemoval();break;
+    case 'confirm-delete-release':deleteRelease();break;
+    case 'add-network':addNetworkDialog();break;
     case 'delete-bundle':confirmBundleRemoval();break;
     case 'confirm-delete-bundle':deleteBundle(id);break;
     case 'sources':sourcesDialog();break;
@@ -967,13 +1093,13 @@ document.addEventListener('click',async event=>{
     }
     case 'lock':{
       const row=db.releases[release];
-      if(!row.closed){row.frozen=Object.fromEntries(platforms.map(p=>[p,JSON.parse(JSON.stringify(plan(release,p)))]));row.closed=true}
+      if(!row.closed){row.frozen=Object.fromEntries(activePlatforms().map(p=>[p,JSON.parse(JSON.stringify(plan(release,p)))]));row.closed=true}
       else{row.closed=false;delete row.frozen}
       commitDialog(row.closed?'План релиза зафиксирован':'QA возобновлён');break;
     }
     case 'copy':{
       const key=target.dataset.key,b=bundle(),items=taskLists(Object.values(plan()))[key];
-      const copied=[`${key==='dev'?'DevOps':'Конфигурации'} · ${platform} · CAS ${release} · ${b.id}`,...items.map(t=>name(t.id)+' — '+t.task)].join('\n');
+      const copied=[`${key==='dev'?'DevOps':'Конфигурации'} · ${platform} · CAS ${releaseName(release)} · ${b.id}`,...items.map(t=>name(t.id)+' — '+t.task)].join('\n');
       await copyText(copied,'Список для копирования');
       break;
     }
@@ -991,7 +1117,7 @@ document.addEventListener('click',async event=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(el.id==='release'){release=el.value;resetList();render()}
+  if(el.id==='release'){selectContext(el.value,platform);resetList();render()}
   if(el.matches('[data-bundle]')){
     state().selected=el.value;save();render();
   }
@@ -1039,10 +1165,37 @@ document.addEventListener('input',e=>{
   }
 });
 document.addEventListener('submit',e=>{
-  e.preventDefault();if(closed())return;
-  const form=e.target,data=new FormData(form),{id,f,app:appId}=form.dataset;
+  e.preventDefault();
+  const form=e.target,formId=form.getAttribute('id');
+  if(closed()&&formId!=='release-form')return;
+  const data=new FormData(form),{id,f,app:appId}=form.dataset;
   const text=k=>String(data.get(k)||'').trim();
-  switch(form.getAttribute('id')){
+  switch(formId){
+    case 'release-form':{
+      const title=text('name'),editing=form.dataset.edit==='true';
+      if(!releasePattern.test(title)){formError('Укажите версию в формате число.число.число, например 4.8.6-beta1.');return}
+      const current=editing?release:'';
+      if(Object.keys(db.releases).some(id=>id!==current&&releaseName(id).toLowerCase()===title.toLowerCase())){
+        formError('Релиз с таким названием уже существует.');return;
+      }
+      const selected=new Set([...(editing?activePlatforms():[]),...data.getAll('platform').filter(p=>platforms.includes(p))]);
+      if(!selected.size){formError('Выберите хотя бы одну платформу.');return}
+      const key=current||crypto.randomUUID();
+      const row=db.releases[key]??={name:title,closed:false,platforms:{}};
+      if(editing&&releaseName(key)!==title)row.previousNames=[...new Set([...(row.previousNames||[]),releaseName(key)])];
+      row.name=title;
+      for(const p of selected)row.platforms[p]??={bundles:[],selected:'',waive:{}};
+      selectContext(key,platform);
+      if(!editing)view='networks';
+      resetList();commitDialog(editing?'Релиз сохранён':'Релиз добавлен');break;
+    }
+    case 'network-form':{
+      const network=text('network'),kind=text('kind');
+      if(!Object.hasOwn(external.optimal.rows,network)||!['update','new'].includes(kind)){formError('Выберите сеть и тип.');return}
+      if(Object.hasOwn(releaseData().changes,network)){formError('Эта сеть уже добавлена.');return}
+      (state().adapters??={})[network]={kind,version:text('version')};
+      resetList();commitDialog('Сеть добавлена');break;
+    }
     case 'bundle-form':{
       const newId=text('id');
       if(!new RegExp('^(?:'+bundleIdPatterns[platform]+')$').test(newId)){
@@ -1084,9 +1237,10 @@ document.addEventListener('submit',e=>{
   }
 });
 $('#dialog').addEventListener('cancel',()=>{openNetwork=null;runDraft=null;++importEpoch});
-window.addEventListener('storage',e=>{if(e.key===STORE&&e.newValue){try{const next=JSON.parse(e.newValue);if(next.schema!==2)return;db=next;memo.clear();if($('#dialog').open)closeModal();render();toast('Данные обновлены в другой вкладке')}catch{}}});
-window.addEventListener('hashchange',()=>{const h=new URLSearchParams(location.hash.slice(1));if(tags.includes(h.get('release')))release=h.get('release');if(platforms.includes(h.get('platform')))platform=h.get('platform');if($('#dialog').open)closeModal();resetList();render()});
+window.addEventListener('storage',e=>{if(e.key===STORE&&e.newValue){try{const next=JSON.parse(e.newValue);if(next.schema!==2)return;db=next;memo.clear();selectContext(release,platform);if($('#dialog').open)closeModal();render();toast('Данные обновлены в другой вкладке')}catch{}}});
+window.addEventListener('hashchange',()=>{const h=new URLSearchParams(location.hash.slice(1));selectContext(h.get('release'),h.get('platform'));if($('#dialog').open)closeModal();resetList();render()});
 $('#mark').innerHTML=icon('layers');
+selectContext(d.get('release'),d.get('platform'));
 render();
 refreshSources();
 </script>
