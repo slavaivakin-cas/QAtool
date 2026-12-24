@@ -33,6 +33,16 @@ main{padding:28px 0 36px}.crumb{font-size:12px;color:var(--muted);display:flex;g
 .release-tools .actions{gap:5px;flex-wrap:nowrap}
 .release-platform-field{border:1px solid var(--line);border-radius:8px;padding:8px 11px;margin:0}
 .release-platform-field legend{font-size:13px;font-weight:600}
+.format-filter{position:relative;margin:0}
+.format-filter summary{list-style:none;min-height:34px;display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #cfdae7;border-radius:7px;background:white;color:var(--ink);font-size:13px}
+.format-filter summary::-webkit-details-marker{display:none}
+.format-filter summary::after{content:"⌄";color:var(--muted)}
+.format-filter-menu{position:absolute;top:calc(100% + 5px);left:0;z-index:2;min-width:162px;padding:9px;background:white;border:1px solid var(--line);border-radius:8px;box-shadow:0 7px 25px #1b2e4a20}
+.format-filter-menu .field-check{white-space:nowrap}
+.panel:has(.format-filter[open]){overflow:visible}
+.skip-case{background:#f6f8fb}
+.skip-case-control{font-size:12px}
+@media(max-width:640px){.format-filter-menu{left:auto;right:0}}
 @media(max-width:640px){.hero{flex-wrap:wrap;align-items:flex-start}.release-tools{width:100%;justify-content:space-between}.release-control select{max-width:48vw}}
 @media(max-width:640px){.bundle-report-fields{grid-template-columns:1fr}.report-item{align-items:flex-start}}
 .prep-panel table{min-width:680px}.prep-panel td:first-child{width:28%}.prep-panel td:nth-child(2){width:15%}
@@ -89,8 +99,10 @@ const tags=Object.keys(DATA.releases), [oldTag,newTag]=tags, platforms=['Android
 const formatList=['Banner','Interstitial','Rewarded','AppOpen','Native'];
 const fullMaxPreset=new Set(['inmobi','pangle','vungle','cas-exchange','ysonetwork','google','ironsource','unity','chartboost','fyber','ogury']);
 const bundleIdPatterns={Android:String.raw`[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)+`,iOS:'[0-9]+'};
-const statusList=['Не проверяли','Pass','Fail','Inconclusive','Need setup'];
-const tones={'Не проверяли':'none',Pass:'ok',Fail:'fail',Inconclusive:'warn','Need setup':'info'};
+const statusList=['Не проверяли','Pass','Fail','No fill','Inconclusive','Need setup'];
+const tones={'Не проверяли':'none',Pass:'ok',Fail:'fail','No fill':'warn',Inconclusive:'warn','Need setup':'info'};
+const attentionStatuses=['No fill','Inconclusive','Need setup'];
+const skipLabel='Не будем проверять';
 const rankText={high:'Высокий',medium:'Средний',low:'Низкий',none:'Нет данных'};
 const sheetBase='https://docs.google.com/spreadsheets/d/';
 const networksDoc=sheetBase+'1svtbYXxZtVaY7pXxE13aH-9Lj9S3cg2NCeT_WyFG-38';
@@ -108,6 +120,7 @@ const d=new URLSearchParams(location.hash.slice(1));
 let release='',platform='Android';
 let view='networks', query='',filter='all',openNetwork=null,runDraft=null;
 const tableSort={};
+const formatSelections={networks:new Set(),tests:new Set()};
 const STORE='cas-network-qa.snapshot.3';
 const PREVIOUS_STORE='cas-network-qa.snapshot.2';
 const LEGACY_STORE='cas-network-qa.snapshot.1';
@@ -326,6 +339,8 @@ function coverageFor(platformState,key,bundles=platformState.bundles){
   return {pass:statuses.some(e=>e.status==='Pass'),fail:statuses.some(e=>e.status==='Fail'),waive:platformState.waive[key]||''};
 }
 const coverage=(r,p,id,f,bundles)=>coverageFor(state(r,p),ck(id,f),bundles);
+const isSkipped=(id,format)=>!!state().waive[ck(id,format)];
+const activeCases=n=>n.cases.filter(c=>!isSkipped(n.id,c.f));
 function plan(r=release,p=platform){
   const key=r+'|'+p;
   if(memo.has(key))return memo.get(key);
@@ -352,15 +367,17 @@ function plan(r=release,p=platform){
   memo.set(key,out);return out;
 }
 function stats(n,r=release,p=platform,bundles){
-  let pass=0;
+  let pass=0,total=0;
   let fail=false,open=false;
   for(const c of n.cases){
     const result=coverage(r,p,n.id,c.f,bundles);
+    if(result.waive)continue;
+    total++;
     if(result.pass)pass++;
     if(result.fail)fail=true;
-    if(!result.pass&&!result.waive)open=true;
+    if(!result.pass)open=true;
   }
-  return {pass,total:n.cases.length,fail,open};
+  return {pass,total,fail,open};
 }
 function save(){
   memo.clear();
@@ -497,8 +514,24 @@ function renderContent(){
   else if(view==='tests')$('#content').innerHTML=testsView(nodes);
   else $('#content').innerHTML=netView(nodes);
 }
-function toolbar(filterItems){
-  return `<div class="toolbar"><label class="search">${icon('search')}<input id="search" aria-label="Поиск сети" type="search" placeholder="Найти сеть…" value="${esc(query)}"></label><select aria-label="Фильтр" id="filter">${options(filterItems,filter)}</select></div>`;
+function availableFormatChoices(cases){
+  const available=new Set(cases.map(c=>c.f));
+  const selected=formatSelections[view];
+  for(const value of selected)if(!available.has(value))selected.delete(value);
+  return formatList.filter(format=>available.has(format));
+}
+function matchesFormat(format){
+  const selected=formatSelections[view];
+  return !selected.size||selected.has(format);
+}
+function toolbar(filterItems,formats=null){
+  const selected=formatSelections[view];
+  const formatFilter=formats===null?'':`<details class="format-filter"><summary>Формат${selected.size?` <span class="chip info">${selected.size}</span>`:''}</summary>
+    <div class="format-filter-menu">
+      ${formats.length?formats.map(f=>`<label class="field-check"><input type="checkbox" data-filter-format="${f}" ${checked(selected.has(f))}> ${f}</label>`).join(''):'<span class="fine">Нет форматов</span>'}
+      ${selected.size?btn('Сбросить','clear-formats','small quiet'):''}
+    </div></details>`;
+  return `<div class="toolbar"><label class="search">${icon('search')}<input id="search" aria-label="Поиск сети" type="search" placeholder="Найти сеть…" value="${esc(query)}"></label><select aria-label="Фильтр" id="filter">${options(filterItems,filter)}</select>${formatFilter}</div>`;
 }
 const priority={high:3,medium:2,low:1,none:0};
 const collator=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
@@ -546,23 +579,27 @@ function rankBadge(id){
 }
 function netView(nodes){
   const filters=[['all','Весь план'],['release','Сети этого релиза'],['carry','Перенесено'],['new','Новые адаптеры'],['ready','Готово к тесту в бандле'],['problem','Есть проблема']];
-  const rows=filtered(nodes).filter(n=>filter==='all'||filter==='release'&&n.kind!=='carry'||filter==='carry'&&carry(n)||filter==='new'&&n.kind==='new'||filter==='ready'&&ready(bundle(),n.id)||filter==='problem'&&(n.s.fail||n.cases.some(c=>state().bundles.some(b=>['Inconclusive','Need setup'].includes(latestResult(history(b,ck(n.id,c.f)))?.status)))));
+  const formats=availableFormatChoices(nodes.flatMap(activeCases));
+  const rows=filtered(nodes)
+    .map(n=>({...n,formats:activeCases(n).map(c=>c.f)}))
+    .filter(n=>!formatSelections.networks.size||n.formats.some(matchesFormat))
+    .filter(n=>filter==='all'||filter==='release'&&n.kind!=='carry'||filter==='carry'&&carry(n)||filter==='new'&&n.kind==='new'||filter==='ready'&&ready(bundle(),n.id)||filter==='problem'&&(n.s.fail||n.formats.some(f=>state().bundles.some(b=>attentionStatuses.includes(latestResult(history(b,ck(n.id,f)))?.status)))));
   const columns=[
     ['name','Сеть',n=>name(n.id)],
     ['type','Тип',kindLabel],
     ['version','Версия адаптера',n=>adapterRecord(n.id).version],
     ['rank','Важность',n=>priority[rank(n.id)]],
     ['optimal','Optimal Setup',n=>Number(optimal(n.id)??-1)],
-    ['formats','Форматы',n=>networkFormats(n.id).length],
+    ['formats','Форматы',n=>n.formats.length],
     ['countries','Доступность по странам',n=>availability(n.id)],
     ['checked','Проверено форматов',n=>n.s.pass],
     ['','']
   ];
   const github=DATA.releases[release]?.[platform]?href(relUrl(release,platform),'GitHub'):'';
   const add=btn('+ Добавить сеть','add-network','small primary',disabled(closed()));
-  return `<section class="panel">${panelHead('Сети релиза',`<div class="actions">${github}${add}</div>`)}${toolbar(filters)}${filter==='ready'?'<div class="toolbar">'+appContext()+'</div>':''}${tableList(columns,rows,n=>{
+  return `<section class="panel">${panelHead('Сети релиза',`<div class="actions">${github}${add}</div>`)}${toolbar(filters,formats)}${filter==='ready'?'<div class="toolbar">'+appContext()+'</div>':''}${tableList(columns,rows,n=>{
     const m=adapterRecord(n.id),s=n.s;
-    return `<tr class="open-row"><td>${netName(n,{showType:false})}</td><td class="type-column">${esc(kindLabel(n))}</td><td class="mono">${esc(m.version||'—')}</td><td>${rankBadge(n.id)}</td><td>${optimalBadge(n.id)}</td><td class="format-column">${esc(networkFormats(n.id).join(', ')||'Нет данных')}</td><td>${esc(availability(n.id))}</td><td><div class="progresscell" title="Подтверждённые форматы из плана релиза"><span class="track"><b style="width:${100*s.pass/(s.total||1)}%"></b></span> ${s.pass}/${s.total} ${s.fail?chip('Fail','fail'):''}</div></td><td><button class="iconbtn" data-action="network" data-id="${n.id}" aria-label="Открыть ${esc(name(n.id))}">${icon('next')}</button></td></tr>`;
+    return `<tr class="open-row"><td>${netName(n,{showType:false})}</td><td class="type-column">${esc(kindLabel(n))}</td><td class="mono">${esc(m.version||'—')}</td><td>${rankBadge(n.id)}</td><td>${optimalBadge(n.id)}</td><td class="format-column">${esc(n.formats.join(', ')||(n.cases.length?skipLabel:'Нет данных'))}</td><td>${esc(availability(n.id))}</td><td><div class="progresscell" title="Подтверждённые форматы из плана релиза"><span class="track"><b style="width:${100*s.pass/(s.total||1)}%"></b></span> ${s.pass}/${s.total} ${s.fail?chip('Fail','fail'):''}</div></td><td><button class="iconbtn" data-action="network" data-id="${n.id}" aria-label="Открыть ${esc(name(n.id))}">${icon('next')}</button></td></tr>`;
   })}</section>`;
 }
 function taskLists(nodes){
@@ -615,10 +652,11 @@ function emptyBundlePanel(title){
 function testsView(nodes){
   const b=bundle(),rows=[];
   if(!b)return emptyBundlePanel('Чек-лист бандла');
+  const formats=availableFormatChoices(nodes.filter(n=>inRun(b,n.id)).flatMap(activeCases).filter(c=>b.formats.includes(c.f)));
   for(const n of filtered(nodes)){
     if(!prep(b,n.id).take)continue;
-    for(const c of n.cases){
-      if(!b.formats.includes(c.f))continue;
+    for(const c of activeCases(n)){
+      if(!b.formats.includes(c.f)||!matchesFormat(c.f))continue;
       const last=latestResult(history(b,ck(n.id,c.f))),status=last?.status||statusList[0];
       if(filter!=='all'&&filter!==status&&!(filter==='carry'&&c.from))continue;
       rows.push({n,c,status,comment:last?.comment||''});
@@ -650,14 +688,15 @@ function testsView(nodes){
       </div>
     </div>`).join('')||'<div class="report-item muted">Пока нет привязанных отчётов для этого бандла.</div>'}</section>
     <section class="panel">${panelHead('Чек-лист бандла',`<div class="actions">${exportResult}${copy}</div>`)}
-    ${toolbar([['all','Все результаты'],...statusList,['carry','Перенесено']])}
+    ${toolbar([['all','Все результаты'],...statusList,['carry','Перенесено']],formats)}
     ${tableList(columns,rows,({n,c,status,comment})=>`<tr><td>${netName(n)}</td><td>${c.f}</td><td>${esc(availability(n.id))}</td><td>${chip(status,tones[status])}</td>${commentCell(comment)}<td>${ready(b,n.id)?chip('Готово','ok'):chip(reasons(n.id)[0]||'Проверить','warn')}</td><td>${btn('Проверка','case','small',`data-id="${n.id}" data-f="${c.f}"`)}</td></tr>`,'проверок')}</section>`;
 }
 function networkDialog(id,bundleId=''){
   const n=plan()[id],m=adapterRecord(id),ch=releaseData().changes[id],formats=networkFormats(id);
   const selected=findBundle(bundleId);
   const bundles=selected?[selected]:state().bundles;
-  const cases=selected?n.cases.filter(c=>canTest(selected,id,c.f)||history(selected,ck(id,c.f)).length):n.cases;
+  const cases=selected?n.cases.filter(c=>canTest(selected,id,c.f)||history(selected,ck(id,c.f)).length):n.cases.slice();
+  cases.sort((a,b)=>Number(isSkipped(id,a.f))-Number(isSkipped(id,b.f)));
   const s=stats({...n,cases},release,platform,bundles);
   openNetwork={id,bundleId:selected?.id||''};
   const listed=ch?.listed.length>1?`<p class="note">В релизе указаны ${ch.listed.join(' и ')}. В каталоге тега — ${m.version}.</p>`:'';
@@ -665,15 +704,20 @@ function networkDialog(id,bundleId=''){
   const blocks=cases.map(c=>{
     const k=ck(id,c.f),v=coverage(release,platform,id,c.f,bundles);
     const evidence=bundles.map(app=>[app,latestResult(history(app,k))]).filter(x=>x[1]).map(([app,e])=>`<div class="fine bundle-id-text">${esc(bundleDisplayName(app))} · ${esc(e.status)}${e.actual?' · '+esc(e.actual):''}</div>`).join('');
-    return `<tr><td>${c.f}${c.from?'<small class="sub">С '+esc(caseOrigin(c))+'</small>':''}</td><td>${v.pass?chip('Подтверждено','ok'):v.waive?chip('Снят перенос','none'):chip('Открыто','warn')} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive?'<small class="sub">'+esc(v.waive)+'</small>':''}</td><td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}" ${disabled(!bundles.length)}`)}</td></tr>`;
+    const badge=v.waive?chip(skipLabel,'none'):v.pass?chip('Подтверждено','ok'):chip('Открыто','warn');
+    return `<tr${v.waive?' class="skip-case"':''}>
+      <td>${c.f}${c.from?'<small class="sub">С '+esc(caseOrigin(c))+'</small>':''}</td>
+      <td>${badge} ${v.fail?chip('Fail','fail'):''}${evidence}${v.waive&&v.waive!==skipLabel?'<small class="sub">'+esc(v.waive)+'</small>':''}</td>
+      <td><label class="field-check skip-case-control"><input type="checkbox" aria-label="Снять с проверки ${c.f}" data-skip-format="${c.f}" data-id="${id}" ${checked(v.waive)} ${disabled(closed())}> Снять с проверки</label></td>
+      <td>${btn('Открыть','case','small',`data-id="${id}" data-f="${c.f}" ${disabled(!bundles.length)}`)}</td></tr>`;
   }).join('');
   const previousTag=previousRelease(release,platform)||'4.8.3-beta1';
   const old=m.previous&&ch?.kind!=='new'?`<div class="fine">В ${esc(releaseName(previousTag))} · ${esc(m.previous)}</div>`:'';
   modal(name(id),`<div class="inline">${badge(platform)} <b class="mono">${esc(releaseName(release))}</b> ${chip(kindLabel(n),n.kind==='new'?'new':'info')}</div>
-  <div class="detail-grid">${item('Версия адаптера',m.version||'Не указана')}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',n.cases.length):''}</div>${old}${listed}
+  <div class="detail-grid">${item('Версия адаптера',m.version||'Не указана')}${item('Optimal Setup',optimal(id)===true?'Входит':optimal(id)===false?'Вручную':'Нет данных')}${item('Важность',rankText[rank(id)])}${item('Доступность по странам',availability(id))}${item('Проверено форматов',s.pass+' из '+s.total)}${n.kind==='carry'?item('Форматов в плане релиза',activeCases(n).length):''}</div>${old}${listed}
   <p class="fine">Форматы адаптера${formats.length?' ('+formats.length+')':''} · ${esc(formats.join(', ')||'Нет данных')}</p>
   <div class="divider"></div><div class="list-title"><h3>Проверки</h3><select class="bundle-select" data-network-bundle aria-label="Фильтр проверок по бандлу" ${disabled(!bundles.length)}>${options([['','Все бандлы'],...bundleOptions()],openNetwork.bundleId)}</select></div>
-  ${blocks?`<div class="table-wrap"><table><thead><tr><th>Формат</th><th>Покрытие и бандлы</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div>`:`<p class="empty">${selected?'Нет проверок для выбранного бандла.':'Нет форматов в плане.'}</p>`}
+  ${blocks?`<div class="table-wrap"><table><thead><tr><th>Формат</th><th>Покрытие и бандлы</th><th>Решение</th><th></th></tr></thead><tbody>${blocks}</tbody></table></div>`:`<p class="empty">${selected?'Нет проверок для выбранного бандла.':'Нет форматов в плане.'}</p>`}
   <div class="dialog-foot">${DATA.releases[release]?.[platform]?href(catUrl(release,platform),'Каталог версии'):href(optimalUrl,'Каталог сетей')}</div>`,true);
 }
 function bundleControls(){
@@ -725,7 +769,7 @@ function caseDialog(id,f,bundleId){
   <label class="field">Комментарий<input name="comment" placeholder="Что показала проверка"></label><label class="field">Ссылка на логи<input name="logs" type="url" placeholder="https://…"></label><div class="feedback" id="form-error"></div><div class="dialog-foot"><button class="btn primary">Записать результат</button></div></fieldset></form>
   <h3>История бандла</h3>${timeline||'<div class="fine">Прогонов пока нет.</div>'}
   <div class="divider"></div><h3>Перенос в следующий релиз</h3>
-  ${v.pass?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" ${attrs}><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> Не переносить эту проверку${version?' версии '+esc(version):''}</label><label class="field">Причина решения<input name="reason" value="${esc(v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`,false,!!openNetwork);
+  ${v.pass&&!v.waive?'<p class="fine">Проверка подтверждена хотя бы в одном бандле этой платформы.</p>':`<form id="waive-form" ${attrs}><fieldset style="border:0;padding:0" ${disabled(closed())}><label class="field-check"><input type="checkbox" name="skip" ${checked(!!v.waive)}> ${skipLabel}</label><label class="field">Причина решения (необязательно)<input name="reason" value="${esc(v.waive===skipLabel?'':v.waive)}" placeholder="Почему проверку можно снять"></label><button class="btn">Сохранить решение</button></fieldset></form>`}`,false,!!openNetwork);
 }
 function compareDialog(){
   const cols=platforms.map((p,i)=>{
@@ -987,7 +1031,21 @@ function finishReport(linkOnly){
     save();closeModal();render();toast(linkOnly?'Отчёт сохранён':'Результаты импортированы');
   }catch(err){$('#import-msg').textContent=err.message}
 }
-function resetList(){query='';filter='all'}
+function resetList(){
+  query='';filter='all';
+  for(const formats of Object.values(formatSelections))formats.clear();
+}
+function updateFormatMenu(focusFormat=''){
+  renderContent();
+  const menu=$('.format-filter');
+  menu.open=true;
+  (menu.querySelector('[data-filter-format="'+focusFormat+'"]')||menu.querySelector('summary')).focus({preventScroll:true});
+}
+function setFormatSkipped(id,format,skipped,reason){
+  const key=ck(id,format);
+  if(skipped)state().waive[key]=(reason??state().waive[key])||skipLabel;
+  else delete state().waive[key];
+}
 async function copyText(text,title){
   try{await navigator.clipboard.writeText(text);toast('Скопировано в буфер обмена')}
   catch{modal(title,`<label class="field">Выделите и скопируйте текст<textarea readonly id="copy-text">${esc(text)}</textarea></label>`);$('#copy-text').select()}
@@ -996,7 +1054,7 @@ function checklistRows(app){
   const rows=[['Network','Adv Type','Доступность по странам','Country','Status','Logs','Comment Mediations','Platform','CAS SDK','Bundle','Adapter']];
   for(const n of Object.values(plan()).sort((a,b)=>name(a.id).localeCompare(name(b.id)))){
     if(!inRun(app,n.id))continue;
-    for(const c of n.cases){
+    for(const c of activeCases(n)){
       if(!app.formats.includes(c.f))continue;
       const last=latestResult(history(app,ck(n.id,c.f)));
       rows.push([name(n.id),c.f,availability(n.id),last?.actual||'',last?.status||statusList[0],last?.logs||'',last?.comment||'',platform,releaseName(release),app.id,adapterRecord(n.id).version||'']);
@@ -1041,6 +1099,8 @@ async function exportResults(button){
 function commitDialog(msg){save();closeModal();render();toast(msg)}
 function formError(msg){const el=$('#form-error');if(el)el.textContent=msg;else toast(msg)}
 document.addEventListener('click',async event=>{
+  const menu=$('.format-filter[open]');
+  if(menu&&!menu.contains(event.target))menu.open=false;
   const target=event.target.closest('[data-action]');if(!target||target.disabled)return;
   const {action,id,f}=target.dataset;
   switch(action){
@@ -1050,6 +1110,7 @@ document.addEventListener('click',async event=>{
     case 'delete-release':confirmReleaseRemoval();break;
     case 'confirm-delete-release':deleteRelease();break;
     case 'add-network':addNetworkDialog();break;
+    case 'clear-formats':formatSelections[view].clear();updateFormatMenu();break;
     case 'delete-bundle':confirmBundleRemoval();break;
     case 'confirm-delete-bundle':deleteBundle(id);break;
     case 'sources':sourcesDialog();break;
@@ -1115,6 +1176,13 @@ document.addEventListener('click',async event=>{
     case 'link-only':finishReport(true);break;
   }
 });
+document.addEventListener('keydown',e=>{
+  const menu=e.target.closest('.format-filter[open]');
+  if(e.key==='Escape'&&menu){
+    menu.open=false;
+    menu.querySelector('summary').focus();
+  }
+});
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='release'){selectContext(el.value,platform);resetList();render()}
@@ -1131,6 +1199,19 @@ document.addEventListener('change',e=>{
     $('[data-case-bundle]').focus({preventScroll:true});
   }
   if(el.id==='filter'){filter=el.value;renderContent();$('#filter').focus()}
+  if(el.matches('[data-filter-format]')){
+    const format=el.dataset.filterFormat,selected=formatSelections[view];
+    if(el.checked)selected.add(format);else selected.delete(format);
+    updateFormatMenu(format);
+  }
+  if(el.matches('[data-skip-format]')&&openNetwork&&!closed()){
+    const {id,skipFormat}=el.dataset,bundleId=openNetwork.bundleId;
+    const scroll=$('#dialog').scrollTop;
+    setFormatSkipped(id,skipFormat,el.checked);
+    save();render();networkDialog(id,bundleId);
+    $('#dialog').scrollTop=scroll;
+    $('[data-skip-format="'+skipFormat+'"]').focus({preventScroll:true});
+  }
   if(el.matches('[data-prep]')&&!closed()){
     const {id,prep:field}=el.dataset,b=bundle(),wrapper=el.closest('.table-wrap');
     const scroll=wrapper.scrollLeft;
@@ -1229,9 +1310,7 @@ document.addEventListener('submit',e=>{
       (b.manual[ck(id,f)]??=[]).push({when:new Date().toISOString(),status,actual,comment:text('comment'),logs});save();render();caseDialog(id,f,appId);toast('Результат записан');break;
     }
     case 'waive-form':{
-      const reason=text('reason');
-      if(data.has('skip')&&!reason){const input=form.elements.reason;input.setCustomValidity('Укажите причину решения');input.reportValidity();input.setCustomValidity('');return}
-      if(data.has('skip'))state().waive[ck(id,f)]=reason;else delete state().waive[ck(id,f)];
+      setFormatSkipped(id,f,data.has('skip'),text('reason'));
       save();render();caseDialog(id,f,appId);toast('Решение о переносе сохранено');break;
     }
   }
